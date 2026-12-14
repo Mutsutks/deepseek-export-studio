@@ -1,0 +1,170 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepSeek 导出工具 · 本地离线</title>
+<style>
+  :root{
+    --bg:#111318; --panel:#181b22; --panel2:#1f232c; --line:#2b303b;
+    --text:#e6e8ee; --dim:#8d95a6; --accent:#4c8dff; --ok:#3fb950; --bad:#f85149; --warn:#d29922;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:32px 20px 64px}
+  h1{font-size:22px;margin:0 0 6px;font-weight:650}
+  .sub{color:var(--dim);margin-bottom:20px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px}
+  .tab{background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:10px;
+       padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+  .tab.active{background:var(--panel2);color:var(--text);border-color:var(--accent)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+  .desc{color:var(--dim);font-size:13px;margin:-4px 0 14px}
+  .drop{border:1.5px dashed var(--line);border-radius:12px;padding:26px;text-align:center;cursor:pointer;
+        color:var(--dim);transition:.15s;background:var(--panel2)}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--text);background:#1b2130}
+  .drop b{color:var(--text)}
+  .file-row{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .file-row:last-child{border-bottom:0}
+  .file-row .fname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file-row .fsize{color:var(--dim);font-variant-numeric:tabular-nums}
+  .opts{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:16px 0 4px}
+  label{color:var(--dim);font-size:13px;display:flex;align-items:center;gap:6px}
+  select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit}
+  button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:500}
+  button.small{padding:4px 10px;font-size:12px;border-radius:7px}
+  .row{display:flex;gap:10px;align-items:center;margin-top:16px}
+  .bar{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:18px;display:none}
+  .bar.on{display:block}
+  .bar > div{height:100%;width:0;background:var(--accent);transition:width .2s}
+  .log{margin-top:14px;max-height:200px;overflow:auto;font:12.5px/1.6 Consolas,monospace;color:var(--dim);
+       background:#0d0f13;border:1px solid var(--line);border-radius:9px;padding:10px 12px;display:none}
+  .log.on{display:block}
+  .log-line.bad{color:var(--bad)} .log-line.warn{color:var(--warn)} .log-line.ok{color:var(--ok)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:14px 0 6px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .stat .k{color:var(--dim);font-size:12px}
+  .stat .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;margin-left:8px}
+  .badge.ok{background:rgba(63,185,80,.15);color:var(--ok);border:1px solid rgba(63,185,80,.35)}
+  .badge.bad{background:rgba(248,81,73,.15);color:var(--bad);border:1px solid rgba(248,81,73,.35)}
+  a.dl{display:inline-block;margin-top:12px;text-decoration:none;background:var(--ok);color:#0b1a0e;
+       padding:10px 18px;border-radius:9px;font-weight:650}
+  .hint{color:var(--dim);font-size:12.5px;margin-top:10px}
+  .hint code{background:var(--panel2);padding:1px 5px;border-radius:4px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>DeepSeek 导出工具</h1>
+  <div class="sub">本地离线：文件只在这个页面里处理，不联网、不上传。</div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="convert">① 格式转换</button>
+    <button class="tab" data-tab="merge">② 合并去重</button>
+  </div>
+
+  <section id="panel-convert">
+    <div class="desc">把 RikkaHub 备份、Cherry Studio 备份、Gemini 导出的 md/docx 变成 DeepSeek 导出格式。
+      输出一个包含全部会话的 zip，<b>不做去重</b>。已经是 DeepSeek 导出的文件会被跳过——那种请用「合并去重」。</div>
+    <div class="card">
+      <div id="c-drop" class="drop">
+        把要<b>转换</b>的文件拖到这里，或<b>点击选择</b><br>
+        <span style="font-size:12.5px">RikkaHub 备份 .zip（含 rikka_hub.db）、Cherry Studio 备份 .zip（含 data.json）、Gemini 导出 .md / .docx</span>
+        <input id="c-input" type="file" accept=".zip,.md,.markdown,.txt,.docx" multiple hidden>
+      </div>
+      <div id="c-files" style="margin-top:12px"></div>
+      <div class="opts">
+        <label>输出模式
+          <select id="c-output">
+            <option value="zip" selected>DeepSeek ZIP（导入 chat-demo）</option>
+            <option value="md">Markdown（直接阅读）</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button id="c-start" disabled>开始转换</button>
+        <button id="c-clear" class="ghost" disabled>清空</button>
+      </div>
+      <div id="c-bar" class="bar"><div id="c-fill"></div></div>
+      <div id="c-log" class="log"></div>
+    </div>
+    <div class="card" id="c-result" hidden>
+      <div style="display:flex;align-items:center;gap:8px"><strong>转换完成</strong><span id="c-verify" class="badge"></span></div>
+      <div class="stats">
+        <div class="stat"><div class="k">会话</div><div class="v" id="c-sessions">0</div></div>
+        <div class="stat"><div class="k">消息</div><div class="v" id="c-messages">0</div></div>
+        <div class="stat"><div class="k">附件</div><div class="v" id="c-attachments">0</div></div>
+        <div class="stat"><div class="k">包大小</div><div class="v" id="c-size">-</div></div>
+      </div>
+      <a id="c-download" class="dl" href="#">下载</a>
+      <div class="hint" id="c-hint">到 chat-demo 的「导入历史对话」选择这个 zip。</div>
+    </div>
+  </section>
+
+  <section id="panel-merge" class="hidden">
+    <div class="desc">把多份数据合成一份并<b>去重</b>（集合的并集）。DeepSeek 导出、RikkaHub 备份、Gemini md
+      可以混着拖——其余格式会先被转换，再参与合并。</div>
+    <div class="card">
+      <div id="m-drop" class="drop">
+        把要<b>合并</b>的文件拖到这里，或<b>点击选择</b><br>
+        <span style="font-size:12.5px">DeepSeek 导出 .zip、RikkaHub 备份 .zip、Cherry Studio 备份 .zip、Gemini 导出 .md / .docx</span>
+        <input id="m-input" type="file" accept=".zip,.md,.markdown,.txt,.docx" multiple hidden>
+      </div>
+      <div id="m-files" style="margin-top:12px"></div>
+      <div class="opts">
+        <label>去重方式
+          <select id="m-key">
+            <option value="content" selected>按对话内容</option>
+            <option value="id">按会话 ID</option>
+            <option value="id+content">ID + 内容</option>
+          </select>
+        </label>
+        <label>重复时保留
+          <select id="m-prefer">
+            <option value="longest" selected>最长的那份</option>
+            <option value="newest">最新的那份</option>
+            <option value="first">最先出现的那份</option>
+          </select>
+        </label>
+        <label><input id="m-attachments" type="checkbox" checked> 带上附件（体积大）</label>
+      </div>
+      <div class="row">
+        <button id="m-start" disabled>开始合并</button>
+        <button id="m-clear" class="ghost" disabled>清空</button>
+      </div>
+      <div id="m-bar" class="bar"><div id="m-fill"></div></div>
+      <div id="m-log" class="log"></div>
+    </div>
+    <div class="card" id="m-result" hidden>
+      <div style="display:flex;align-items:center;gap:8px"><strong>合并完成</strong><span id="m-verify" class="badge"></span></div>
+      <div class="stats">
+        <div class="stat"><div class="k">会话</div><div class="v" id="m-sessions">0</div></div>
+        <div class="stat"><div class="k">消息</div><div class="v" id="m-messages">0</div></div>
+        <div class="stat"><div class="k">附件</div><div class="v" id="m-attachments">0</div></div>
+        <div class="stat"><div class="k">去重剔除</div><div class="v" id="m-dropped">0</div></div>
+        <div class="stat"><div class="k">包大小</div><div class="v" id="m-size">-</div></div>
+      </div>
+      <a id="m-download" class="dl" href="#">下载 ZIP</a>
+      <div class="hint">到 chat-demo 的「导入历史对话」选择这个 zip。数据量大时浏览器内存占用约等于输入 + 输出体积。</div>
+    </div>
+  </section>
+
+  <div class="hint">完全离线：页面不加载任何外部资源；ZIP 读写与 SQLite 解析都在本地 JavaScript 里完成。
+    输出遵循导入器的硬性要求：<code>manifest.json</code> 必须是第一条、索引在所有会话之后、附件在其后。</div>
+</div>
+
+<script src="src/zipio.js"></script>
+<script src="src/sqlite.js"></script>
+<script src="src/rkkconv.js"></script>
+<script src="src/merge.js"></script>
+<script src="src/gemini.js"></script>
+<script src="src/cherry.js"></script>
+<script src="src/mdout.js"></script>
+<script src="src/pipeline.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>

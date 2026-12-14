@@ -1,0 +1,2311 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepSeek 导出工具 · 本地离线</title>
+<style>
+  :root{
+    --bg:#111318; --panel:#181b22; --panel2:#1f232c; --line:#2b303b;
+    --text:#e6e8ee; --dim:#8d95a6; --accent:#4c8dff; --ok:#3fb950; --bad:#f85149; --warn:#d29922;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:32px 20px 64px}
+  h1{font-size:22px;margin:0 0 6px;font-weight:650}
+  .sub{color:var(--dim);margin-bottom:20px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px}
+  .tab{background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:10px;
+       padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+  .tab.active{background:var(--panel2);color:var(--text);border-color:var(--accent)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+  .desc{color:var(--dim);font-size:13px;margin:-4px 0 14px}
+  .drop{border:1.5px dashed var(--line);border-radius:12px;padding:26px;text-align:center;cursor:pointer;
+        color:var(--dim);transition:.15s;background:var(--panel2)}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--text);background:#1b2130}
+  .drop b{color:var(--text)}
+  .file-row{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .file-row:last-child{border-bottom:0}
+  .file-row .fname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file-row .fsize{color:var(--dim);font-variant-numeric:tabular-nums}
+  .opts{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:16px 0 4px}
+  label{color:var(--dim);font-size:13px;display:flex;align-items:center;gap:6px}
+  select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit}
+  button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:500}
+  button.small{padding:4px 10px;font-size:12px;border-radius:7px}
+  .row{display:flex;gap:10px;align-items:center;margin-top:16px}
+  .bar{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:18px;display:none}
+  .bar.on{display:block}
+  .bar > div{height:100%;width:0;background:var(--accent);transition:width .2s}
+  .log{margin-top:14px;max-height:200px;overflow:auto;font:12.5px/1.6 Consolas,monospace;color:var(--dim);
+       background:#0d0f13;border:1px solid var(--line);border-radius:9px;padding:10px 12px;display:none}
+  .log.on{display:block}
+  .log-line.bad{color:var(--bad)} .log-line.warn{color:var(--warn)} .log-line.ok{color:var(--ok)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:14px 0 6px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .stat .k{color:var(--dim);font-size:12px}
+  .stat .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;margin-left:8px}
+  .badge.ok{background:rgba(63,185,80,.15);color:var(--ok);border:1px solid rgba(63,185,80,.35)}
+  .badge.bad{background:rgba(248,81,73,.15);color:var(--bad);border:1px solid rgba(248,81,73,.35)}
+  a.dl{display:inline-block;margin-top:12px;text-decoration:none;background:var(--ok);color:#0b1a0e;
+       padding:10px 18px;border-radius:9px;font-weight:650}
+  .hint{color:var(--dim);font-size:12.5px;margin-top:10px}
+  .hint code{background:var(--panel2);padding:1px 5px;border-radius:4px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>DeepSeek 导出工具</h1>
+  <div class="sub">本地离线：文件只在这个页面里处理，不联网、不上传。</div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="convert">① 格式转换</button>
+    <button class="tab" data-tab="merge">② 合并去重</button>
+  </div>
+
+  <section id="panel-convert">
+    <div class="desc">把 RikkaHub 备份、Cherry Studio 备份、Gemini 导出的 md/docx 变成 DeepSeek 导出格式。
+      输出一个包含全部会话的 zip，<b>不做去重</b>。已经是 DeepSeek 导出的文件会被跳过——那种请用「合并去重」。</div>
+    <div class="card">
+      <div id="c-drop" class="drop">
+        把要<b>转换</b>的文件拖到这里，或<b>点击选择</b><br>
+        <span style="font-size:12.5px">RikkaHub 备份 .zip（含 rikka_hub.db）、Cherry Studio 备份 .zip（含 data.json）、Gemini 导出 .md / .docx</span>
+        <input id="c-input" type="file" accept=".zip,.md,.markdown,.txt,.docx" multiple hidden>
+      </div>
+      <div id="c-files" style="margin-top:12px"></div>
+      <div class="opts">
+        <label>输出模式
+          <select id="c-output">
+            <option value="zip" selected>DeepSeek ZIP（导入 chat-demo）</option>
+            <option value="md">Markdown（直接阅读）</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button id="c-start" disabled>开始转换</button>
+        <button id="c-clear" class="ghost" disabled>清空</button>
+      </div>
+      <div id="c-bar" class="bar"><div id="c-fill"></div></div>
+      <div id="c-log" class="log"></div>
+    </div>
+    <div class="card" id="c-result" hidden>
+      <div style="display:flex;align-items:center;gap:8px"><strong>转换完成</strong><span id="c-verify" class="badge"></span></div>
+      <div class="stats">
+        <div class="stat"><div class="k">会话</div><div class="v" id="c-sessions">0</div></div>
+        <div class="stat"><div class="k">消息</div><div class="v" id="c-messages">0</div></div>
+        <div class="stat"><div class="k">附件</div><div class="v" id="c-attachments">0</div></div>
+        <div class="stat"><div class="k">包大小</div><div class="v" id="c-size">-</div></div>
+      </div>
+      <a id="c-download" class="dl" href="#">下载</a>
+      <div class="hint" id="c-hint">到 chat-demo 的「导入历史对话」选择这个 zip。</div>
+    </div>
+  </section>
+
+  <section id="panel-merge" class="hidden">
+    <div class="desc">把多份数据合成一份并<b>去重</b>（集合的并集）。DeepSeek 导出、RikkaHub 备份、Gemini md
+      可以混着拖——其余格式会先被转换，再参与合并。</div>
+    <div class="card">
+      <div id="m-drop" class="drop">
+        把要<b>合并</b>的文件拖到这里，或<b>点击选择</b><br>
+        <span style="font-size:12.5px">DeepSeek 导出 .zip、RikkaHub 备份 .zip、Cherry Studio 备份 .zip、Gemini 导出 .md / .docx</span>
+        <input id="m-input" type="file" accept=".zip,.md,.markdown,.txt,.docx" multiple hidden>
+      </div>
+      <div id="m-files" style="margin-top:12px"></div>
+      <div class="opts">
+        <label>去重方式
+          <select id="m-key">
+            <option value="content" selected>按对话内容</option>
+            <option value="id">按会话 ID</option>
+            <option value="id+content">ID + 内容</option>
+          </select>
+        </label>
+        <label>重复时保留
+          <select id="m-prefer">
+            <option value="longest" selected>最长的那份</option>
+            <option value="newest">最新的那份</option>
+            <option value="first">最先出现的那份</option>
+          </select>
+        </label>
+        <label><input id="m-attachments" type="checkbox" checked> 带上附件（体积大）</label>
+      </div>
+      <div class="row">
+        <button id="m-start" disabled>开始合并</button>
+        <button id="m-clear" class="ghost" disabled>清空</button>
+      </div>
+      <div id="m-bar" class="bar"><div id="m-fill"></div></div>
+      <div id="m-log" class="log"></div>
+    </div>
+    <div class="card" id="m-result" hidden>
+      <div style="display:flex;align-items:center;gap:8px"><strong>合并完成</strong><span id="m-verify" class="badge"></span></div>
+      <div class="stats">
+        <div class="stat"><div class="k">会话</div><div class="v" id="m-sessions">0</div></div>
+        <div class="stat"><div class="k">消息</div><div class="v" id="m-messages">0</div></div>
+        <div class="stat"><div class="k">附件</div><div class="v" id="m-attachments">0</div></div>
+        <div class="stat"><div class="k">去重剔除</div><div class="v" id="m-dropped">0</div></div>
+        <div class="stat"><div class="k">包大小</div><div class="v" id="m-size">-</div></div>
+      </div>
+      <a id="m-download" class="dl" href="#">下载 ZIP</a>
+      <div class="hint">到 chat-demo 的「导入历史对话」选择这个 zip。数据量大时浏览器内存占用约等于输入 + 输出体积。</div>
+    </div>
+  </section>
+
+  <div class="hint">完全离线：页面不加载任何外部资源；ZIP 读写与 SQLite 解析都在本地 JavaScript 里完成。
+    输出遵循导入器的硬性要求：<code>manifest.json</code> 必须是第一条、索引在所有会话之后、附件在其后。</div>
+</div>
+
+<script>
+/* zipio.js — minimal ZIP reader/writer (no dependencies, no CDN).
+ *
+ * Reader: central-directory driven, inflate via DecompressionStream('deflate-raw'),
+ *         keeps entries' compressed bytes so they can be copied without re-encoding.
+ * Writer: byte-exact requirements of the DeepSeek importer:
+ *           - no zip64, no data descriptors, no extra fields
+ *           - UTF-8 flag (0x800) for non-ASCII names
+ *           - method 0 (store) or 8 (deflate-raw)
+ *           - central directory immediately followed by EOCD, no comment
+ */
+'use strict';
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function needsUtf8Flag(name) {
+  for (let i = 0; i < name.length; i++) if (name.charCodeAt(i) > 127) return true;
+  return false;
+}
+
+const dec = new TextDecoder('utf-8');
+const enc = new TextEncoder();
+
+async function inflateRaw(bytes) {
+  if (typeof DecompressionStream === 'function') {
+    const ds = new DecompressionStream('deflate-raw');
+    const stream = new Blob([bytes]).stream().pipeThrough(ds);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  throw new Error('this browser lacks DecompressionStream (need Chrome 80+/Edge/Firefox 113+)');
+}
+
+async function deflateRaw(bytes) {
+  if (typeof CompressionStream === 'function') {
+    const cs = new CompressionStream('deflate-raw');
+    const stream = new Blob([bytes]).stream().pipeThrough(cs);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  return null;   // caller falls back to store
+}
+
+/* ────────────────────────────── reader ────────────────────────────── */
+
+class ZipReader {
+  constructor(bytes) {
+    this.buf = bytes;
+    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    this.entries = [];
+    this._readCentralDirectory();
+  }
+
+  _u16(o) { return this.view.getUint16(o, true); }
+  _u32(o) { return this.view.getUint32(o, true); }
+
+  _readCentralDirectory() {
+    const b = this.buf, v = this.view;
+    const minEocd = 22;
+    if (b.length < minEocd) throw new Error('not a zip (too small)');
+    let eocd = -1;
+    const stop = Math.max(0, b.length - minEocd - 65535);
+    for (let i = b.length - minEocd; i >= stop; i--) {
+      if (this._u32(i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('not a zip (no end-of-central-directory record)');
+    const count = this._u16(eocd + 10);
+    const cdSize = this._u32(eocd + 12);
+    const cdOff = this._u32(eocd + 16);
+    if (cdOff === 0xFFFFFFFF || cdSize === 0xFFFFFFFF) {
+      throw new Error('zip64 archives are not supported');
+    }
+    let p = cdOff;
+    for (let i = 0; i < count; i++) {
+      if (this._u32(p) !== 0x02014b50) throw new Error('bad central directory entry');
+      const flags = this._u16(p + 8);
+      const method = this._u16(p + 10);
+      const crc = this._u32(p + 16);
+      const csize = this._u32(p + 20);
+      const usize = this._u32(p + 24);
+      const nameLen = this._u16(p + 28);
+      const extraLen = this._u16(p + 30);
+      const commentLen = this._u16(p + 32);
+      const localOff = this._u32(p + 42);
+      const nameBytes = b.subarray(p + 46, p + 46 + nameLen);
+      const name = (flags & 0x800) ? dec.decode(nameBytes) : decodeCp437ish(nameBytes);
+      this.entries.push({ name, flags, method, crc, csize, usize, localOff, index: i });
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+    this.byName = new Map(this.entries.map((e) => [e.name, e]));
+  }
+
+  has(name) { return this.byName.has(name); }
+  names() { return this.entries.map((e) => e.name); }
+  get(name) { return this.byName.get(name) || null; }
+
+  /** offsets of the entry's payload inside the archive */
+  _dataRange(entry) {
+    const p = entry.localOff;
+    if (this._u32(p) !== 0x04034b50) throw new Error('bad local header for ' + entry.name);
+    const nameLen = this._u16(p + 26);
+    const extraLen = this._u16(p + 28);
+    const start = p + 30 + nameLen + extraLen;
+    return [start, start + entry.csize];
+  }
+
+  /** decompressed bytes of one entry */
+  async read(name) {
+    const e = this.get(name);
+    if (!e) throw new Error('entry not found: ' + name);
+    const [a, b] = this._dataRange(e);
+    const raw = this.buf.subarray(a, b);
+    if (e.method === 0) return raw;
+    if (e.method === 8) {
+      if (e.csize === 0) return new Uint8Array(0);
+      return inflateRaw(raw);
+    }
+    throw new Error(`unsupported compression method ${e.method} for ${name}`);
+  }
+
+  /** raw compressed bytes, for copying an entry into another archive untouched */
+  rawBytes(name) {
+    const e = this.get(name);
+    if (!e) throw new Error('entry not found: ' + name);
+    const [a, b] = this._dataRange(e);
+    return this.buf.subarray(a, b);
+  }
+}
+
+/* filenames written by old tools may be cp437; best effort */
+function decodeCp437ish(bytes) {
+  try { return new TextDecoder('ibm437').decode(bytes); } catch (_) { return dec.decode(bytes); }
+}
+
+/* ────────────────────────────── writer ────────────────────────────── */
+
+class ZipWriter {
+  constructor() { this.parts = []; this.entries = []; this.offset = 0; }
+
+  _push(u8) { this.parts.push(u8); this.offset += u8.length; }
+
+  /** data: Uint8Array (uncompressed). Set compress=false to store (media). */
+  async add(name, data, { compress = true } = {}) {
+    const nameBytes = enc.encode(name);
+    let method = 0, payload = data, csize = data.length, usize = data.length;
+    if (compress && data.length > 64) {
+      const def = await deflateRaw(data);
+      if (def && def.length < data.length) { method = 8; payload = def; csize = def.length; }
+    }
+    const crc = crc32(data);
+    const flags = needsUtf8Flag(name) ? 0x0800 : 0x0000;
+    const e = { name, nameBytes, method, crc, csize, usize, flags, offset: this.offset };
+    this.entries.push(e);
+    this._local(e, payload);
+  }
+
+  /** copy an entry from a source archive without recompressing */
+  addRaw(name, srcReader, srcName) {
+    const src = srcReader.get(srcName);
+    if (!src) throw new Error('entry not found: ' + srcName);
+    const payload = srcReader.rawBytes(srcName);
+    const nameBytes = enc.encode(name);
+    const flags = needsUtf8Flag(name) ? 0x0800 : 0x0000;
+    const e = { name, nameBytes, method: src.method, crc: src.crc, csize: src.csize,
+                usize: src.usize, flags, offset: this.offset };
+    this.entries.push(e);
+    this._local(e, payload);
+  }
+
+  _local(e, payload) {
+    const h = new Uint8Array(30 + e.nameBytes.length);
+    const dv = new DataView(h.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);                 // version needed
+    dv.setUint16(6, e.flags, true);
+    dv.setUint16(8, e.method, true);
+    dv.setUint16(10, 0, true);                 // time
+    dv.setUint16(12, 0x21, true);              // date (1980-01-01)
+    dv.setUint32(14, e.crc, true);
+    dv.setUint32(18, e.csize, true);
+    dv.setUint32(22, e.usize, true);
+    dv.setUint16(26, e.nameBytes.length, true);
+    dv.setUint16(28, 0, true);                 // no extra field
+    h.set(e.nameBytes, 30);
+    this._push(h);
+    this._push(payload);
+  }
+
+  finish() {
+    const cdStart = this.offset;
+    for (const e of this.entries) {
+      const h = new Uint8Array(46 + e.nameBytes.length);
+      const dv = new DataView(h.buffer);
+      dv.setUint32(0, 0x02014b50, true);
+      dv.setUint16(4, 20, true);               // version made by
+      dv.setUint16(6, 20, true);               // version needed
+      dv.setUint16(8, e.flags, true);
+      dv.setUint16(10, e.method, true);
+      dv.setUint16(12, 0, true);               // time
+      dv.setUint16(14, 0x21, true);            // date
+      dv.setUint32(16, e.crc, true);
+      dv.setUint32(20, e.csize, true);
+      dv.setUint32(24, e.usize, true);
+      dv.setUint16(28, e.nameBytes.length, true);
+      dv.setUint16(30, 0, true);               // extra
+      dv.setUint16(32, 0, true);               // comment
+      dv.setUint16(34, 0, true);               // disk
+      dv.setUint16(36, 0, true);               // internal attrs
+      dv.setUint32(38, 0, true);               // external attrs
+      dv.setUint32(42, e.offset, true);
+      h.set(e.nameBytes, 46);
+      this._push(h);
+    }
+    const cdSize = this.offset - cdStart;
+    const eocd = new Uint8Array(22);
+    const dv = new DataView(eocd.buffer);
+    dv.setUint32(0, 0x06054b50, true);
+    dv.setUint16(8, this.entries.length, true);
+    dv.setUint16(10, this.entries.length, true);
+    dv.setUint32(12, cdSize, true);
+    dv.setUint32(16, cdStart, true);
+    this._push(eocd);
+
+    let total = 0;
+    for (const p of this.parts) total += p.length;
+    const out = new Uint8Array(total);
+    let o = 0;
+    for (const p of this.parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+}
+
+const zipio = { ZipReader, ZipWriter, crc32, inflateRaw, deflateRaw };
+if (typeof module !== 'undefined') module.exports = zipio;
+if (typeof globalThis !== 'undefined') globalThis.zipio = zipio;
+
+</script>
+<script>
+/* sqlite.js — minimal read-only SQLite b-tree reader (table scans only).
+ *
+ * Enough for RikkaHub's backup: parse sqlite_master, walk table b-trees,
+ * decode records (incl. overflow pages), return rows as plain objects.
+ * No WAL support: a backup that still has unmerged -wal data looks older than it is.
+ */
+'use strict';
+
+const textDecoder = new TextDecoder('utf-8');
+
+function readVarint(bytes, pos) {
+  // SQLite varints are big-endian: each byte contributes 7 bits, most significant first.
+  let v = 0n;
+  for (let i = 0; i < 9; i++) {
+    const b = bytes[pos + i];
+    if (i === 8) {
+      v = (v << 8n) | BigInt(b & 0xff);
+      return [Number(v), pos + 9];
+    }
+    v = (v << 7n) | BigInt(b & 0x7f);
+    if (!(b & 0x80)) return [Number(v), pos + i + 1];
+  }
+  return [Number(v), pos + 9];
+}
+
+const SERIAL_SIZE = [0, 1, 2, 3, 4, 6, 8, 8, 0, 0];
+
+class SQLiteReader {
+  constructor(bytes) {
+    this.buf = bytes;
+    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const magic = new TextDecoder('ascii').decode(bytes.subarray(0, 15));
+    if (magic !== 'SQLite format 3') throw new Error('not a SQLite database');
+    this.pageSize = this.view.getUint16(16);
+    if (this.pageSize === 1) this.pageSize = 65536;
+    this.usable = this.pageSize - bytes[20];
+    this.textEncoding = this.view.getUint32(56) || 1;   // 1=utf8, 2=utf16le, 3=utf16be
+    this._schema = null;
+  }
+
+  page(n) {
+    const off = (n - 1) * this.pageSize;
+    return this.buf.subarray(off, off + this.pageSize);
+  }
+
+  /* ── record decoding ── */
+
+  _decodeRecord(payload) {
+    let [hdrSize, pos] = readVarint(payload, 0);
+    const headerEnd = hdrSize;
+    const types = [];
+    while (pos < headerEnd) {
+      const [t, next] = readVarint(payload, pos);
+      types.push(t);
+      pos = next;
+    }
+    let body = headerEnd;
+    const out = [];
+    for (const t of types) {
+      let size, value;
+      if (t === 0) { out.push(null); continue; }
+      if (t >= 1 && t <= 6) size = SERIAL_SIZE[t];
+      else if (t === 7) size = 8;
+      else if (t === 8) { out.push(0); continue; }
+      else if (t === 9) { out.push(1); continue; }
+      else if (t >= 12) size = t % 2 === 0 ? (t - 12) / 2 : (t - 13) / 2;
+      else throw new Error('reserved serial type ' + t);
+
+      const bytes = payload.subarray(body, body + size);
+      if (t >= 1 && t <= 6) {
+        let v = 0n;
+        for (let i = 0; i < size; i++) v = (v << 8n) | BigInt(bytes[i]);
+        const bits = BigInt(size * 8);
+        if (v >= (1n << (bits - 1n))) v -= (1n << bits);
+        value = Number(v);
+      } else if (t === 7) {
+        value = new DataView(bytes.buffer, bytes.byteOffset, 8).getFloat64(0, false);
+      } else if (t >= 12 && t % 2 === 0) {
+        value = bytes.slice();
+      } else {
+        value = this._decodeText(bytes);
+      }
+      out.push(value);
+      body += size;
+    }
+    return out;
+  }
+
+  _decodeText(bytes) {
+    if (this.textEncoding === 2) return new TextDecoder('utf-16le').decode(bytes);
+    if (this.textEncoding === 3) return new TextDecoder('utf-16be').decode(bytes);
+    return textDecoder.decode(bytes);
+  }
+
+  /* ── b-tree walking ── */
+
+  _childPageNumbers(pageNum) {
+    const p = this.page(pageNum);
+    const base = pageNum === 1 ? 100 : 0;
+    const type = p[base];
+    const ncells = this.view.getUint16((pageNum - 1) * this.pageSize + base + 3);
+    const kids = [];
+    if (type === 0x05) {           // interior table
+      const hdr = base + 12;
+      for (let i = 0; i < ncells; i++) {
+        const cellOff = this.view.getUint16((pageNum - 1) * this.pageSize + hdr + i * 2);
+        const cellAbs = (pageNum - 1) * this.pageSize + cellOff;
+        kids.push(this.view.getUint32(cellAbs, false));
+      }
+      kids.push(this.view.getUint32((pageNum - 1) * this.pageSize + base + 8, false));
+    }
+    return kids;
+  }
+
+  _leafCells(pageNum) {
+    const p = this.page(pageNum);
+    const base = pageNum === 1 ? 100 : 0;
+    const type = p[base];
+    const ncells = this.view.getUint16((pageNum - 1) * this.pageSize + base + 3);
+    const cells = [];
+    const hdr = base + 8;
+    for (let i = 0; i < ncells; i++) {
+      const cellOff = this.view.getUint16((pageNum - 1) * this.pageSize + hdr + i * 2);
+      cells.push((pageNum - 1) * this.pageSize + cellOff);
+    }
+    return { type, cells };
+  }
+
+  _payloadAt(abs) {
+    let [payloadLen, pos] = readVarint(this.buf, abs);
+    let [, p2] = readVarint(this.buf, pos);   // rowid
+    const U = this.usable;
+    const maxLocal = U - 35;
+    const minLocal = Math.floor(((U - 12) * 32) / 255) - 23;
+    let local;
+    if (payloadLen <= maxLocal) local = payloadLen;
+    else {
+      local = minLocal + ((payloadLen - minLocal) % (U - 4));
+      if (local > maxLocal) local = minLocal;
+    }
+    const start = p2;
+    const chunk = this.buf.subarray(start, start + local);
+    if (local >= payloadLen) return chunk;
+    const out = new Uint8Array(payloadLen);
+    out.set(chunk, 0);
+    let wrote = local;
+    let next = this.view.getUint32(start + local, false);
+    while (next && wrote < payloadLen) {
+      const off = (next - 1) * this.pageSize;
+      const nxt = this.view.getUint32(off, false);
+      const take = Math.min(U - 4, payloadLen - wrote);
+      out.set(this.buf.subarray(off + 4, off + 4 + take), wrote);
+      wrote += take;
+      next = nxt;
+    }
+    return out;
+  }
+
+  _walkTable(rootPage, cb) {
+    const stack = [rootPage];
+    // depth-first, preserving key order: interior children then right-most
+    while (stack.length) {
+      const pageNum = stack.pop();
+      const p = this.page(pageNum);
+      const base = pageNum === 1 ? 100 : 0;
+      const type = p[base];
+      if (type === 0x05) {
+        const kids = this._childPageNumbers(pageNum);
+        for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
+      } else if (type === 0x0d) {
+        const { cells } = this._leafCells(pageNum);
+        for (const abs of cells) cb(this._decodeRecord(this._payloadAt(abs)));
+      } else {
+        throw new Error('unexpected b-tree page type 0x' + type.toString(16));
+      }
+    }
+  }
+
+  /* ── public ── */
+
+  schema() {
+    if (this._schema) return this._schema;
+    const tables = {};
+    this._walkTable(1, (row) => {
+      const [type, name, tblName, rootPage, sql] = row;
+      if (type === 'table') tables[name] = { name, rootPage, sql };
+    });
+    this._schema = tables;
+    return tables;
+  }
+
+  /** column names in storage order, parsed from CREATE TABLE */
+  columns(table) {
+    const t = this.schema()[table];
+    if (!t || !t.sql) throw new Error('no such table: ' + table);
+    const open = t.sql.indexOf('(');
+    const body = t.sql.slice(open + 1, t.sql.lastIndexOf(')'));
+    const cols = [];
+    let depth = 0, cur = '';
+    for (const ch of body) {
+      if (ch === '(') depth++;
+      if (ch === ')') depth--;
+      if (ch === ',' && depth === 0) { cols.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    if (cur.trim()) cols.push(cur);
+    return cols.map((c) => {
+      const m = c.trim().match(/^["'`\[]?([\w$]+)["'`\]]?/);
+      return m ? m[1] : c.trim();
+    });
+  }
+
+  rows(table) {
+    const t = this.schema()[table];
+    if (!t) throw new Error('no such table: ' + table);
+    const cols = this.columns(table);
+    const out = [];
+    this._walkTable(t.rootPage, (values) => {
+      const row = {};
+      cols.forEach((c, i) => { row[c] = values[i] === undefined ? null : values[i]; });
+      out.push(row);
+    });
+    return out;
+  }
+}
+
+if (typeof module !== 'undefined') module.exports = { SQLiteReader };
+if (typeof globalThis !== 'undefined') globalThis.SQLiteReader = SQLiteReader;
+
+</script>
+<script>
+﻿/* rkkconv.js — RikkaHub backup -> DeepSeek export v3, in the browser.
+ * Port of dscx.model / dscx.adapters.rikkahub, plus the exporter's container rules.
+ */
+'use strict';
+
+const TS_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z$/;
+
+function pad(n, w) { return String(n).padStart(w, '0'); }
+
+/** normalise any timestamp to 'YYYY-MM-DDTHH:MM:SS.mmmZ' (or null) */
+function normalizeTs(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (v instanceof Date) {
+    return `${v.getUTCFullYear()}-${pad(v.getUTCMonth() + 1, 2)}-${pad(v.getUTCDate(), 2)}` +
+      `T${pad(v.getUTCHours(), 2)}:${pad(v.getUTCMinutes(), 2)}:${pad(v.getUTCSeconds(), 2)}.` +
+      `${pad(v.getUTCMilliseconds(), 3)}Z`;
+  }
+  if (typeof v === 'number') {
+    const ms = v > 1e11 ? v : v * 1000;
+    return normalizeTs(new Date(ms));
+  }
+  let s = String(v).trim();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) return normalizeTs(Number(s));
+  let frac = '';
+  let body = s;
+  if (body.endsWith('Z')) body = body.slice(0, -1);
+  if (body.includes('.')) {
+    const i = body.indexOf('.');
+    frac = body.slice(i + 1);
+    body = body.slice(0, i);
+  }
+  const m = body.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/);
+  if (!m) {
+    const d = new Date(s);
+    return isNaN(d) ? null : normalizeTs(d);
+  }
+  const frac3 = (frac + '000').slice(0, 3);
+  return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${frac3}Z`;
+}
+
+function tsValid(v) {
+  if (typeof v !== 'string') return false;
+  const m = TS_RE.exec(v);
+  if (!m) return false;
+  const d = new Date(`${m[1]}.${((m[2] || '').padEnd(3, '0').slice(0, 3))}Z`);
+  return !isNaN(d) && normalizeTs(d) === `${m[1]}.${((m[2] || '').padEnd(3, '0').slice(0, 3))}Z`;
+}
+
+/* ───────────────────────── fragments ───────────────────────── */
+
+const F = {
+  request: (content) => ({ type: 'REQUEST', content }),
+  response: (content) => ({ type: 'RESPONSE', content }),
+  think: (content, elapsed) => ({ type: 'THINK', content, elapsed_secs: elapsed }),
+  toolSearch: (queries, results = [], status = 'FINISHED') => ({ type: 'TOOL_SEARCH', queries, results, status }),
+  files: (files) => ({ type: 'FILE', files }),
+};
+
+function expand(frags) {
+  const files = [], req = [], thinks = [], searches = [], resp = [];
+  for (const f of frags) {
+    if (f.type === 'FILE') files.push(...f.files);
+    else if (f.type === 'REQUEST') { if ((f.content || '').trim()) req.push(f.content); }
+    else if (f.type === 'RESPONSE') { if ((f.content || '').trim()) resp.push(f.content); }
+    else if (f.type === 'THINK') thinks.push(f);
+    else if (f.type === 'TOOL_SEARCH') searches.push(f);
+  }
+  return { files, req, thinks, searches, resp };
+}
+
+function rebuild(role, parts) {
+  const { files, req, thinks, searches, resp } = parts;
+  const out = [];
+  if (files.length) out.push(F.files(files));
+  if (role === 'USER') {
+    if (req.length) out.push(F.request(req.join('\n\n')));
+    else if (files.length) out.push(F.request(''));
+    return out;
+  }
+  if (thinks.length) {
+    const elapsed = thinks.reduce((a, t) => a + (t.elapsed_secs || 0), 0);
+    out.push(F.think(thinks.map((t) => t.content).join('\n'), Math.round(elapsed * 1e6) / 1e6));
+  }
+  out.push(...searches);
+  if (resp.length) out.push(F.response(resp.join('\n\n')));
+  return out;
+}
+
+/* ───────────────────────── session builder ───────────────────────── */
+
+class SessionBuilder {
+  constructor(id, title, pinned, insertedAt, updatedAt) {
+    this.id = id;
+    this.title = title || '';
+    this.pinned = !!pinned;
+    this.insertedAt = insertedAt;
+    this.updatedAt = updatedAt;
+    this.turns = [];
+    this.merged = 0;
+  }
+
+  _push(role, frags, at) {
+    if (!frags || !frags.length) return;
+    const last = this.turns[this.turns.length - 1];
+    if (last && last.role === role) {
+      const a = expand(last.fragments), b = expand(frags);
+      last.fragments = rebuild(role, {
+        files: [...a.files, ...b.files], req: [...a.req, ...b.req],
+        thinks: [...a.thinks, ...b.thinks], searches: [...a.searches, ...b.searches],
+        resp: [...a.resp, ...b.resp],
+      });
+      this.merged += 1;
+      return;
+    }
+    this.turns.push({ role, fragments: frags, at });
+  }
+
+  user(text, files, at) {
+    const out = [];
+    if (files && files.length) out.push(F.files(files));
+    if ((text || '').trim()) out.push(F.request(text));
+    else if (files && files.length) out.push(F.request(''));
+    this._push('USER', out, at);
+  }
+
+  assistant(text, thinking, elapsed, searches, at) {
+    const out = [];
+    if ((thinking || '').trim()) out.push(F.think(thinking, elapsed));
+    if (searches && searches.length) out.push(...searches);
+    if ((text || '').trim()) out.push(F.response(text));
+    this._push('ASSISTANT', out, at);
+  }
+
+  build(warn) {
+    if (!this.turns.length) return null;
+    if (this.turns[0].role !== 'USER') { warn && warn(this.id, 'first message is not USER — skipped'); return null; }
+    for (let i = 1; i < this.turns.length; i++) {
+      if (this.turns[i].role === this.turns[i - 1].role) {
+        warn && warn(this.id, 'adjacent same-role messages — skipped');
+        return null;
+      }
+    }
+    const ins = normalizeTs(this.turns[0].at) || normalizeTs(this.insertedAt);
+    if (!ins) { warn && warn(this.id, 'no usable timestamp — skipped'); return null; }
+    const msgs = this.turns.map((t, i) => ({
+      id: i + 1,
+      parent_id: i === 0 ? null : i,
+      role: t.role,
+      status: 'FINISHED',
+      thinking_enabled: true,
+      search_enabled: true,
+      accumulated_token_usage: 0,
+      inserted_at: normalizeTs(t.at) || ins,
+      fragments: t.fragments,
+    }));
+    const upd = normalizeTs(this.updatedAt) || msgs[msgs.length - 1].inserted_at;
+    return {
+      id: this.id,
+      title: (this.title || '').trim() || fallbackTitle(this.turns),
+      pinned: this.pinned,
+      current_message_id: msgs[msgs.length - 1].id,
+      inserted_at: ins,
+      updated_at: upd,
+      messages: msgs,
+    };
+  }
+}
+
+function fallbackTitle(turns) {
+  for (const t of turns) {
+    for (const f of t.fragments) {
+      if ((f.type === 'REQUEST' || f.type === 'RESPONSE') && (f.content || '').trim()) {
+        return f.content.trim().replace(/\s+/g, ' ').slice(0, 30);
+      }
+    }
+  }
+  return '未命名会话';
+}
+
+/* ───────────────────────── RikkaHub adapter ───────────────────────── */
+
+const UPLOAD_PREFIX = 'upload/';
+
+async function convertRikka(dbBytes, zipReader, opts = {}) {
+  const db = new SQLiteReader(dbBytes);
+  const convs = db.rows('ConversationEntity');
+  const nodes = db.rows('message_node');
+  const byConv = new Map();
+  for (const n of nodes) {
+    if (!byConv.has(n.conversation_id)) byConv.set(n.conversation_id, []);
+    byConv.get(n.conversation_id).push(n);
+  }
+  const zipNames = new Set(zipReader.names());
+  const uploadCache = new Map();
+  const stats = { conversations: 0, messages: 0, attachments: 0, missing: 0, skipped: 0, merged: 0 };
+  const warnings = [];
+
+  async function loadUpload(name) {
+    if (uploadCache.has(name)) return uploadCache.get(name);
+    const key = UPLOAD_PREFIX + name;
+    const bytes = zipNames.has(key) ? await zipReader.read(key) : null;
+    uploadCache.set(name, bytes);
+    return bytes;
+  }
+
+  const sessions = [];
+  for (const c of convs) {
+    const list = (byConv.get(c.id) || []).sort((a, b) => a.node_index - b.node_index);
+    const sb = new SessionBuilder(c.id, c.title, c.is_pinned, c.create_at, c.update_at);
+    for (const n of list) {
+      let arr;
+      try { arr = JSON.parse(n.messages); } catch (_) { continue; }
+      if (!Array.isArray(arr) || !arr.length) continue;
+      const idx = Number.isInteger(n.select_index) && n.select_index >= 0 && n.select_index < arr.length
+        ? n.select_index : arr.length - 1;
+      const m = arr[idx];
+      const parts = m.parts || [];
+      const at = m.createdAt;
+      const files = [];
+      for (const p of parts) {
+        if (p.type !== 'image' && p.type !== 'document') continue;
+        const src = (p.url || '').split('/').pop();
+        const bytes = src ? await loadUpload(src) : null;
+        if (bytes) stats.attachments += 1; else stats.missing += 1;
+        files.push({
+          id: cryptoId(),
+          name: p.fileName || src || 'file',
+          bytes,
+          isImage: p.type === 'image' || String(p.mime || '').startsWith('image/'),
+          insertedAt: at,
+        });
+      }
+      if ((m.role || 'user').toLowerCase() === 'user') {
+        const text = parts.filter((p) => p.type === 'text').map((p) => p.text || '').join('');
+        sb.user(text, files, at);
+      } else {
+        const thinking = parts.filter((p) => p.type === 'reasoning').map((p) => p.reasoning || '').join('');
+        let elapsed = 0, timed = false;
+        for (const p of parts) {
+          if (p.type !== 'reasoning') continue;
+          const a = Date.parse(p.createdAt), b = Date.parse(p.finishedAt);
+          if (!isNaN(a) && !isNaN(b)) { elapsed += Math.max(0, b - a) / 1000; timed = true; }
+        }
+        if (!timed) {
+          const a = Date.parse(m.createdAt), b = Date.parse(m.finishedAt);
+          if (!isNaN(a) && !isNaN(b)) elapsed = Math.max(0, b - a) / 1000;
+        }
+        const searches = [];
+        for (const p of parts) {
+          if (p.type !== 'tool') continue;
+          if (String(p.toolName || '').toLowerCase().includes('search')) {
+            let q = [];
+            try {
+              const inp = JSON.parse(p.input || '{}');
+              q = inp.queries || (inp.query ? [inp.query] : []);
+            } catch (_) { /* ignore */ }
+            searches.push(F.toolSearch(q));
+          }
+        }
+        const text = parts.filter((p) => p.type === 'text').map((p) => p.text || '').join('');
+        sb.assistant(text, thinking, Math.round(elapsed * 1e6) / 1e6, searches, at);
+      }
+    }
+    const built = sb.build((id, msg) => warnings.push(`${id.slice(0, 8)}: ${msg}`));
+    if (!built) { stats.skipped += 1; continue; }
+    stats.merged += sb.merged;
+    sessions.push(built);
+    stats.conversations += 1;
+    stats.messages += built.messages.length;
+  }
+  sessions.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+  return { sessions, stats, warnings };
+}
+
+/* ───────────────────────── exporter ───────────────────────── */
+
+function cryptoId() {
+  if (globalThis.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+function safeName(name) {
+  const s = String(name || 'file').replace(/[\\/:*?"<>|\0]/g, '_').trim();
+  return s && s !== '.' && s !== '..' ? s : 'file';
+}
+
+/** Write a DeepSeek export zip. Attachments are stored uncompressed. */
+async function writeExport(sessions, { onProgress } = {}) {
+  const Z = (typeof globalThis !== 'undefined' && globalThis.zipio) ? globalThis.zipio : require('./zipio.js');
+  const zw = new Z.ZipWriter();
+  const index = [];
+  const enc2 = new TextEncoder();
+  let done = 0;
+  const total = sessions.length;
+
+  await zw.add('manifest.json', enc2.encode(JSON.stringify({ export_format_version: 3 })), {});
+
+  for (const s of sessions) {
+    const out = { ...s };
+    out.messages = s.messages.map((m) => {
+      const msgsFrags = [];
+      for (const f of m.fragments) {
+        if (f.type !== 'FILE') { msgsFrags.push(f); continue; }
+        const recs = f.files.map((file) => {
+          const inserted = tsValid(file.insertedAt) ? file.insertedAt : m.inserted_at;
+          return {
+            id: file.id,
+            file_name: file.name,
+            file_size: file.bytes ? file.bytes.length : 0,
+            token_usage: null,
+            inserted_at: inserted,
+            export_path: file.bytes ? `chat_sessions/${s.id}_files/${file.id}_${safeName(file.name)}` : null,
+            is_image: !!file.isImage,
+            width: null,
+            height: null,
+          };
+        });
+        msgsFrags.push({ type: 'FILE', files: recs });
+      }
+      return { ...m, fragments: msgsFrags };
+    });
+
+    await zw.add(`chat_sessions/${s.id}.json`, enc2.encode(JSON.stringify(out)), {});
+    index.push({
+      id: s.id, title: out.title, pinned: out.pinned, message_count: out.messages.length,
+      inserted_at: out.inserted_at, updated_at: out.updated_at,
+    });
+    done += 1;
+    onProgress && onProgress(done, total);
+  }
+
+  index.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+  await zw.add('chat_session_index.json', enc2.encode(JSON.stringify(index)), {});
+
+  // attachments last, in index order
+  for (const s of sessions) {
+    for (const m of s.messages) {
+      for (const f of m.fragments) {
+        if (f.type !== 'FILE') continue;
+        for (const file of f.files) {
+          if (!file.bytes) continue;
+          await zw.add(`chat_sessions/${s.id}_files/${file.id}_${safeName(file.name)}`, file.bytes, { compress: false });
+        }
+      }
+    }
+  }
+  return { bytes: zw.finish(), index };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { normalizeTs, tsValid, SessionBuilder, convertRikka, writeExport, cryptoId, safeName, F };
+}
+if (typeof globalThis !== 'undefined') {
+  globalThis.rkk = { normalizeTs, tsValid, SessionBuilder, convertRikka, writeExport, cryptoId, safeName, F };
+}
+
+</script>
+<script>
+/* merge.js — set-union of DeepSeek exports + verifier, in the browser.
+ * Mirrors dscx.merge / dscx.verify.
+ */
+'use strict';
+
+const M_RKK = (typeof globalThis !== 'undefined' && globalThis.rkk)
+  ? globalThis.rkk
+  : (typeof require !== 'undefined' ? require('./rkkconv.js') : null);
+
+const tsOK = (v) => M_RKK.tsValid(v);
+
+const VOLATILE = /\s+/g;
+
+function mSafeName(name) {
+  const s = String(name || 'file').replace(/[\\/:*?"<>|\u0000]/g, '_').trim();
+  return s && s !== '.' && s !== '..' ? s : 'file';
+}
+
+function textOf(session) {
+  let s = '';
+  for (const m of session.messages || []) {
+    for (const f of m.fragments || []) {
+      if (f.type === 'REQUEST' || f.type === 'RESPONSE' || f.type === 'TEMPLATE_RESPONSE' || f.type === 'THINK') {
+        s += (f.content || '').replace(VOLATILE, '');
+      }
+    }
+  }
+  return s;
+}
+
+function roleSig(session) {
+  return (session.messages || []).map((m) => m.role).join(',');
+}
+
+async function sha256Hex(str) {
+  const data = new TextEncoder().encode(str);
+  if (globalThis.crypto && crypto.subtle) {
+    const d = await crypto.subtle.digest('SHA-256', data);
+    return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  // fallback FNV-1a 64 (browser without crypto.subtle)
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < data.length; i++) { h1 ^= data[i]; h1 = Math.imul(h1, 0x01000193) >>> 0; h2 = (h2 + data[i]) >>> 0; }
+  return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
+}
+
+function sessionMeta(session, source, name, order) {
+  return {
+    source, name, order,
+    id: session.id,
+    sig: '',               // filled asynchronously
+    updated_at: session.updated_at || '',
+    msg_count: (session.messages || []).length,
+    text_len: textOf(session).length,
+  };
+}
+
+function rankOf(m, prefer) {
+  if (prefer === 'newest') return [m.updated_at, m.msg_count, m.text_len];
+  if (prefer === 'first') return [-m.order];
+  return [m.msg_count, m.text_len, m.updated_at];
+}
+
+function better(a, b, prefer) {
+  const ra = rankOf(a, prefer), rb = rankOf(b, prefer);
+  for (let i = 0; i < ra.length; i++) {
+    if (ra[i] > rb[i]) return a;
+    if (ra[i] < rb[i]) return b;
+  }
+  return a;
+}
+
+/** scan inputs: [{name, reader}] -> metas (metadata only, keeps session objects in memory) */
+async function scanInputs(inputs, onProgress) {
+  const metas = [];
+  let n = 0;
+  for (const inp of inputs) {
+    const names = inp.reader.names().filter((x) => /^chat_sessions\/[^/]+\.json$/.test(x));
+    for (const name of names) {
+      let session;
+      try { session = JSON.parse(new TextDecoder().decode(await inp.reader.read(name))); } catch (_) { continue; }
+      const m = sessionMeta(session, inp.name, name, n++);
+      m.sig = await sha256Hex(roleSig(session) + '\u001f' + textOf(session));
+      metas.push(m);
+      onProgress && onProgress(metas.length);
+    }
+  }
+  return metas;
+}
+
+function selectUnique(metas, key, prefer) {
+  let droppedId = 0, droppedContent = 0;
+  const byId = new Map();
+  for (const m of metas) {
+    const cur = byId.get(m.id);
+    if (!cur) byId.set(m.id, m);
+    else { droppedId++; byId.set(m.id, better(cur, m, prefer)); }
+  }
+  let winners = [...byId.values()];
+  if (key === 'content' || key === 'id+content') {
+    const bySig = new Map();
+    for (const m of winners) {
+      const cur = bySig.get(m.sig);
+      if (!cur) bySig.set(m.sig, m);
+      else { droppedContent++; bySig.set(m.sig, better(cur, m, prefer)); }
+    }
+    winners = [...bySig.values()];
+  }
+  winners.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+  return { winners, droppedId, droppedContent };
+}
+
+/** write a union archive; attachments are copied without recompression */
+async function writeUnion(winners, readersByName, { withAttachments = true, onProgress } = {}) {
+  const Z = (typeof globalThis !== 'undefined' && globalThis.zipio) ? globalThis.zipio : require('./zipio.js');
+  const zw = new Z.ZipWriter();
+  const enc = new TextEncoder();
+  const index = [];
+  let attachments = 0, missing = 0;
+
+  await zw.add('manifest.json', enc.encode(JSON.stringify({ export_format_version: 3 })));
+
+  for (const w of winners) {
+    const reader = readersByName.get(w.source);
+    const sess = JSON.parse(new TextDecoder().decode(await reader.read(w.name)));
+    for (const msg of sess.messages || []) {
+      for (const frag of msg.fragments || []) {
+        if (frag.type !== 'FILE') continue;
+        for (const rec of frag.files || []) {
+          if (!rec.export_path) continue;
+          const target = `chat_sessions/${sess.id}_files/${rec.id}_${mSafeName(rec.file_name)}`;
+          if (withAttachments && reader.has(rec.export_path)) {
+            rec._src = rec.export_path;
+            rec.export_path = target;
+          } else {
+            rec.export_path = null;      // no dangling reference: importer checks image paths
+          }
+        }
+      }
+    }
+    await zw.add(`chat_sessions/${sess.id}.json`, enc.encode(JSON.stringify(sess)));
+    index.push({
+      id: sess.id, title: sess.title, pinned: !!sess.pinned,
+      message_count: (sess.messages || []).length,
+      inserted_at: sess.inserted_at, updated_at: sess.updated_at,
+    });
+    onProgress && onProgress(index.length, winners.length);
+  }
+
+  index.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+  await zw.add('chat_session_index.json', enc.encode(JSON.stringify(index)));
+
+  if (withAttachments) {
+    const written = new Set();
+    for (const w of winners) {
+      const reader = readersByName.get(w.source);
+      const sess = JSON.parse(new TextDecoder().decode(await reader.read(w.name)));
+      for (const msg of sess.messages || []) {
+        for (const frag of msg.fragments || []) {
+          if (frag.type !== 'FILE') continue;
+          for (const rec of frag.files || []) {
+            const target = `chat_sessions/${sess.id}_files/${rec.id}_${mSafeName(rec.file_name)}`;
+            if (rec.export_path && reader.has(rec.export_path)) {
+              if (written.has(target)) continue;
+              zw.addRaw(target, reader, rec.export_path);
+              written.add(target);
+              attachments += 1;
+            } else if (rec.export_path) {
+              missing += 1;
+            }
+          }
+        }
+      }
+    }
+  }
+  return { bytes: zw.finish(), index, attachments, missing };
+}
+
+/* ───────────────────────── verifier (importer mirror) ───────────────────────── */
+
+const NAMES = { manifest: 'manifest.json', index: 'chat_session_index.json' };
+
+async function verifyExport(reader) {
+  const errs = [];
+  const ents = reader.entries;
+  if (!ents.length) return ['archive is empty'];
+  if (ents[0].name !== NAMES.manifest) {
+    return [`first entry must be manifest.json (got ${ents[0].name})`];
+  }
+  for (const e of ents) {
+    if (e.name.startsWith('/') || /^[A-Za-z]:/.test(e.name)) errs.push(`absolute name: ${e.name}`);
+    if (e.name.split('/').some((s) => s === '' || s === '.' || s === '..')) errs.push(`bad path segment: ${e.name}`);
+    if (e.name.includes('\\') || e.name.includes('\0')) errs.push(`illegal char: ${e.name}`);
+    if ([...e.name].some((ch) => ch.charCodeAt(0) > 127) && !(e.flags & 0x800)) errs.push(`non-ascii name without UTF-8 flag: ${e.name}`);
+    if (e.method !== 0 && e.method !== 8) errs.push(`compression method ${e.method}: ${e.name}`);
+    if (e.method === 0 && e.csize !== e.usize) errs.push(`stored size mismatch: ${e.name}`);
+  }
+
+  let manifestOk = false, index = null, imported = new Set(), cur = null;
+  for (const e of ents) {
+    const name = e.name;
+    if (!manifestOk) {
+      const man = JSON.parse(new TextDecoder().decode(await reader.read(name)));
+      if (man.export_format_version !== 3) errs.push('manifest export_format_version != 3');
+      manifestOk = true;
+      continue;
+    }
+    const sm = /^chat_sessions\/([^/]+)\.json$/.exec(name);
+    if (!sm || index) {
+      if (name !== NAMES.index || index) {
+        const fm = /^chat_sessions\/([^/]+)_files\//.exec(name);
+        const ok = index
+          ? fm && imported.has(fm[1])
+          : fm && cur && name.startsWith(`chat_sessions/${cur}_files/`);
+        if (!ok) errs.push(`out of order entry: ${name.slice(0, 70)}`);
+      } else {
+        index = JSON.parse(new TextDecoder().decode(await reader.read(name)));
+        if (!Array.isArray(index)) { errs.push('index is not an array'); index = []; }
+        for (const row of index) {
+          if (!row || typeof row.id !== 'string' || !row.id || /[/\\]/.test(row.id)) errs.push('bad index id');
+          if (row.title != null && typeof row.title !== 'string') errs.push(`bad index title: ${row.id}`);
+          if (!Number.isSafeInteger(row.message_count) || row.message_count < 0) errs.push(`bad message_count: ${row.id}`);
+          if (!tsOK(row.inserted_at)) errs.push(`bad index inserted_at: ${row.id}`);
+          if (!tsOK(row.updated_at)) errs.push(`bad index updated_at: ${row.id}`);
+        }
+      }
+    } else {
+      const sid = sm[1];
+      let sess;
+      try { sess = JSON.parse(new TextDecoder().decode(await reader.read(name))); } catch (ex) { errs.push(`unreadable session ${name}`); imported.add(sid); cur = sid; continue; }
+      checkSession(sess, sid, errs, new Set(reader.names()));
+      imported.add(sid);
+      cur = sid;
+    }
+  }
+  if (!manifestOk) errs.push('manifest.json missing');
+  if (!index) errs.push('chat_session_index.json missing or out of order');
+  else {
+    const ids = new Set(index.map((r) => r && r.id));
+    if (ids.size !== imported.size) errs.push(`index/session count mismatch: index=${ids.size} sessions=${imported.size}`);
+    for (const id of imported) if (!ids.has(id)) errs.push(`session missing from index: ${id.slice(0, 8)}`);
+  }
+  return errs;
+}
+
+function checkSession(sess, sid, errs, names) {
+  const tag = `[${sid.slice(0, 8)}] `;
+  if (sess.id !== sid) errs.push(tag + 'session.id != filename');
+  if (!Number.isSafeInteger(sess.current_message_id)) errs.push(tag + 'bad current_message_id');
+  if (!tsOK(sess.inserted_at) || !tsOK(sess.updated_at)) errs.push(tag + 'bad session timestamps');
+  const msgs = sess.messages;
+  if (!Array.isArray(msgs)) { errs.push(tag + 'messages not an array'); return; }
+  const byId = new Map();
+  for (const m of msgs) {
+    const ok = Number.isSafeInteger(m.id) && (m.parent_id === null || Number.isSafeInteger(m.parent_id)) &&
+      (m.role === 'USER' || m.role === 'ASSISTANT') && typeof m.status === 'string' &&
+      typeof m.thinking_enabled === 'boolean' && typeof m.search_enabled === 'boolean' &&
+      Number.isSafeInteger(m.accumulated_token_usage) && tsOK(m.inserted_at) && Array.isArray(m.fragments);
+    if (!ok) errs.push(tag + `message ${m.id} has invalid fields`);
+    for (const f of m.fragments || []) checkFragment(tag, f, errs);
+    byId.set(m.id, m);
+  }
+  for (const m of byId.values()) {
+    if (m.parent_id === null) {
+      if (m.role !== 'USER') errs.push(tag + `root message ${m.id} is not USER (backupInvalidBranches)`);
+    } else {
+      const p = byId.get(m.parent_id);
+      if (!p) errs.push(tag + `message ${m.id} parent missing`);
+      else if (p.role === m.role) errs.push(tag + `message ${m.id} has same role as parent (backupInvalidBranches)`);
+    }
+  }
+  if (!byId.has(sess.current_message_id)) errs.push(tag + 'current_message_id not found');
+  for (const m of byId.values()) {
+    for (const f of m.fragments || []) {
+      if (f.type !== 'FILE') continue;
+      for (const r of f.files || []) {
+        if (!r.export_path || !r.is_image) continue;
+        if (!r.export_path.startsWith(`chat_sessions/${sid}_files/`)) errs.push(tag + 'image export_path outside session dir');
+        else if (!names.has(r.export_path)) errs.push(tag + 'image file missing from archive');
+      }
+    }
+  }
+}
+
+function checkFragment(tag, f, errs) {
+  const t = f && f.type;
+  if (t === 'REQUEST' || t === 'RESPONSE' || t === 'TEMPLATE_RESPONSE') {
+    if (typeof f.content !== 'string') errs.push(tag + `${t}.content missing`);
+  } else if (t === 'THINK') {
+    if (typeof f.content !== 'string') errs.push(tag + 'THINK.content missing');
+    if (!(f.elapsed_secs === null || typeof f.elapsed_secs === 'number')) errs.push(tag + 'THINK.elapsed_secs invalid');
+  } else if (t === 'TOOL_SEARCH') {
+    if (!Array.isArray(f.queries) || f.queries.some((q) => typeof q !== 'string')) errs.push(tag + 'TOOL_SEARCH.queries invalid');
+    if (!Array.isArray(f.results)) errs.push(tag + 'TOOL_SEARCH.results missing');
+  } else if (t === 'TOOL_OPEN') {
+    if (!['WIP', 'FINISHED', 'FAILED'].includes(f.status)) errs.push(tag + 'TOOL_OPEN.status invalid');
+  } else if (t === 'TOOL_FIND') {
+    if (!['WIP', 'FINISHED', 'NO_RESULT', 'FAILED'].includes(f.status)) errs.push(tag + 'TOOL_FIND.status invalid');
+  } else if (t === 'FILE') {
+    if (!Array.isArray(f.files)) { errs.push(tag + 'FILE.files missing'); return; }
+    for (const r of f.files) {
+      if (!r || typeof r.id !== 'string' || typeof r.file_name !== 'string' ||
+          !Number.isSafeInteger(r.file_size) || !tsOK(r.inserted_at) ||
+          typeof r.is_image !== 'boolean') {
+        errs.push(tag + 'FILE record invalid');
+      }
+    }
+  } else {
+    errs.push(tag + `unknown fragment type ${t}`);
+  }
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { scanInputs, selectUnique, writeUnion, verifyExport };
+}
+if (typeof globalThis !== 'undefined') {
+  globalThis.dsmerge = { scanInputs, selectUnique, writeUnion, verifyExport };
+}
+
+</script>
+<script>
+/* gemini.js — Gemini 对话导出（.md / .docx）→ DeepSeek 导出会话
+ *
+ * .md 结构（Gemini Chat Exporter 一类工具导出）：
+ *     # **标题**
+ *     [https\://gemini.google.com/app/<id>](...)
+ *     *用户提示词： <prompt>
+ *     回答： <answer> <FollowUp label="..." query="..."/>
+ *     ---
+ *
+ * .docx 结构：word/document.xml 里按段落排布，
+ *     prompt / 用户提示词 ...        ← 用户
+ *     回答 / gemini ...              ← 模型
+ */
+'use strict';
+
+const G_RKK = (typeof globalThis !== 'undefined' && globalThis.rkk)
+  ? globalThis.rkk
+  : (typeof require !== 'undefined' ? require('./rkkconv.js') : null);
+
+/* ───────────── 通用工具 ───────────── */
+
+/* Gemini 导出里的 UI 组件（建议追问等）。导出时被转义成 \<Tag ...\>，
+   这里把转义与非转义两种写法一起清掉，属性里的文案也一并丢弃。 */
+const UI_TAG_NAMES = [
+  'ElicitationsGroup', 'Elicitation', 'FollowUp', 'FollowUps',
+  'Sources', 'Source', 'Images?', 'Cards?', 'Grounding', 'Citation', 'Citations',
+  'Thought', 'Thoughts', 'Suggestions?', 'SuggestionChip', 'Chips?',
+];
+const UI_TAG_RE = new RegExp(
+  String.raw`\\?<\s*/?\s*(?:${UI_TAG_NAMES.join('|')})\b[^>]*>`,
+  'gi',
+);
+
+function stripUiTags(s) {
+  return String(s || '')
+    .replace(UI_TAG_RE, '')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** 还原被导出的 markdown 转义：\* \# \. \: \[ \] \( \) \\ 等 */
+function unescapeMd(s) {
+  const stripped = stripUiTags(s);
+  return stripped
+    .replace(/\\([\\`*_{}[\]()#+\-.!<>~:|])/g, '$1')
+    .replace(/[ \t]+$/gm, '')
+    .trim();
+}
+
+/** 去掉包裹整行的斜体标记 *文本*（导出器把整句包成斜体） */
+function stripItalic(s) {
+  return String(s || '')
+    .replace(/^\s*\*(?!\*)\s*/, '')
+    .replace(/\s*(?<!\*)\*\s*$/, '')
+    .trim();
+}
+
+/** 还原排版：导出把换行压平成了空格，这里在标题/列表/引用/分隔线前重新断行。
+ *  只插入换行，不改动任何文字内容。 */
+function restoreLayout(s) {
+  let t = String(s || '').replace(/\r\n?/g, '\n');
+
+  // 先把代码围栏整段保护起来，避免在代码里插换行
+  const fences = [];
+  t = t.replace(/```[\s\S]*?```/g, (m) => {
+    fences.push(m);
+    return `\u0000FENCE${fences.length - 1}\u0000`;
+  });
+
+  const WS = '[ \\t\\u00a0\\u3000]+';   // 半角/全角空格
+  const wsRe = (re) => new RegExp(WS + re, 'g');
+
+  // 行内分隔线（导出器把 --- 塞在句子里当分节符）
+  t = t.replace(wsRe('(-{3,}|_{3,}|\\*{3,})' + WS), '\n\n$1\n\n');
+  // 标题：### 一、…
+  t = t.replace(wsRe('(#{1,6}[ \\t]+)'), '\n\n$1');
+  // 引用块：> **…**（只在后面跟粗体时判断，避免误伤 A > B 这类比较）
+  t = t.replace(wsRe('(>)[ \\t]+(?=\\*\\*)'), '\n$1 ');
+  // 列表项：* 、- 、• （导出器把 * 转义过，这里已还原）
+  t = t.replace(wsRe('([-*•])[ \\t]+(?=\\S)'), '\n$1 ');
+  // 有序列表：1. 2)（后面紧跟数字的标题别拆，如 “### 1. 理论演进”）
+  t = t.replace(wsRe('(?<!#[ \\t])(\\d{1,2}[.)])[ \\t]+'), '\n$1 ');
+
+  // 收尾：去掉行尾空格、压缩连续空行
+  t = t.replace(/[ \t\u3000]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
+
+  // 还原代码围栏
+  t = t.replace(/\u0000FENCE(\d+)\u0000/g, (_, i) => fences[Number(i)]);
+  return t.trim();
+}
+
+function stableId(seed) {
+  // 32 hex -> uuid v4 形状，保证同一段对话重复导入时 id 稳定
+  let h1 = 0x811c9dc5, h2 = 0x01000193, h3 = 0x9e3779b9, h4 = 0x85ebca6b;
+  const s = String(seed || 'gemini');
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 + c, 0x85ebca6b) >>> 0;
+    h3 = Math.imul(h3 ^ (c + i), 0xc2b2ae35) >>> 0;
+    h4 = Math.imul(h4 + (c * (i + 7)), 0x27d4eb2f) >>> 0;
+  }
+  const hex = [h1, h2, h3, h4].map((x) => x.toString(16).padStart(8, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+function isoAt(baseMs, offsetSec) {
+  const d = new Date(baseMs + offsetSec * 1000);
+  return d.toISOString().replace(/\.(\d{3})\d*Z$/, '.$1Z');
+}
+
+/* ───────────── Markdown ───────────── */
+
+const USER_MARK = /^[\s*]*(用户提示词|用户提问|用户|prompt|you)[\s*]*[:：][\s*]*/i;
+const BOT_MARK = /^[\s*]*(回答|答复|模型回答|gemini|answer|assistant)[\s*]*[:：][\s*]*/i;
+
+function parseMarkdown(text, opts = {}) {
+  const baseMs = opts.mtimeMs || Date.now();
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+
+  let title = opts.title || '';
+  let urlId = '';
+  const body = [];
+
+  for (const line of lines) {
+    if (!title) {
+      const t = /^#\s+(.*)$/.exec(line);
+      if (t) { title = t[1].replace(/^\*+|\*+$/g, '').trim(); continue; }
+    }
+    const u = /gemini\.google\.com\/app\/([0-9a-zA-Z_-]+)/.exec(line.replace(/\\/g, ''));
+    if (u && !urlId) { urlId = u[1]; continue; }
+    body.push(line);
+  }
+
+  // 以 --- 分块（导出器可能写成 \---）；代码块里的 --- 不算分隔
+  const blocks = [];
+  let cur = [];
+  let fence = null;
+  for (const line of body) {
+    const f = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (f) {
+      if (!fence) fence = f[1][0];
+      else if (line.trim().startsWith(fence)) fence = null;
+      cur.push(line);
+      continue;
+    }
+    if (!fence && /^\s*\\?\s*-{3,}\s*$/.test(line)) { blocks.push(cur.join('\n')); cur = []; }
+    else cur.push(line);
+  }
+  if (cur.join('').trim()) blocks.push(cur.join('\n'));
+
+  const sb = new G_RKK.SessionBuilder(
+    stableId(opts.name + '|' + (urlId || title)),
+    title || opts.name || 'Gemini 对话',
+    false,
+    new Date(baseMs).toISOString(),
+    new Date(baseMs).toISOString(),
+  );
+
+  let t = 0;
+  let turns = 0;
+  let sawMarker = false;
+  const collected = [];      // [{user, bot}] — 先把块归并成轮，再交给 SessionBuilder
+
+  const appendTo = (turn, which, text) => {
+    if (!text) return;
+    turn[which] = turn[which] ? `${turn[which]}\n\n${text}` : text;
+  };
+
+  for (const raw of blocks) {
+    const block = raw.trim();
+    if (!block) continue;
+
+    const idxUser = block.search(/(^|\n)[\s*]*(用户提示词|用户提问|用户|prompt|you)[\s*]*[:：]/i);
+    const idxBot = block.search(/(^|\n)[\s*]*(回答|答复|模型回答|gemini|answer|assistant)[\s*]*[:：]/i);
+    if (idxUser >= 0 || idxBot >= 0) sawMarker = true;
+
+    let prompt = '', answer = '';
+    if (idxUser >= 0 && idxBot > idxUser) {
+      const head = block.slice(idxUser).replace(USER_MARK, '');
+      const cut = head.search(/(^|\n)[\s*]*(回答|答复|模型回答|gemini|answer|assistant)[\s*]*[:：]/i);
+      prompt = cut >= 0 ? head.slice(0, cut) : head;
+      const tail = cut >= 0 ? head.slice(cut) : '';
+      answer = tail.replace(BOT_MARK, '');
+    } else if (idxBot >= 0) {
+      answer = block.slice(idxBot).replace(BOT_MARK, '');
+    } else if (idxUser >= 0) {
+      prompt = block.slice(idxUser).replace(USER_MARK, '');
+    } else {
+      prompt = block;    // 无标记块：先归到上一轮，最后按情况处理
+    }
+
+    prompt = restoreLayout(unescapeMd(stripItalic(prompt)));
+    answer = restoreLayout(unescapeMd(stripItalic(answer)));
+    if (!prompt && !answer) continue;
+
+    if (idxUser >= 0) {
+      const turn = { user: prompt, bot: answer };
+      collected.push(turn);
+    } else if (idxBot >= 0) {
+      const last = collected[collected.length - 1];
+      if (last && !last.bot) last.bot = answer;           // 提示在上一块、回答在这一块
+      else if (last) appendTo(last, 'bot', answer);       // 回答被 --- 切开的续块
+      else collected.push({ user: '', bot: answer });
+    } else {
+      const last = collected[collected.length - 1];
+      if (!last) collected.push({ user: prompt, bot: '' });       // 纯文档（无任何标记）
+      else if (last.bot) appendTo(last, 'bot', prompt);           // 回答里的水平线被当成分隔
+      else appendTo(last, 'user', prompt);
+    }
+  }
+
+  if (!sawMarker) {
+    throw new Error(`${opts.name || 'markdown'}：没有找到 Gemini 对话标记（“用户提示词：” / “回答：”），` +
+      '这看起来是一篇普通文档而不是对话导出。');
+  }
+
+  for (const turn of collected) {
+    if (!turn.user && !turn.bot) continue;
+    sb.user(turn.user || '（无提示词）', null, isoAt(baseMs, t));
+    t += 20;
+    if (turn.bot) sb.assistant(turn.bot, '', null, null, isoAt(baseMs, t));
+    t += 20;
+    turns += 1;
+  }
+
+  const built = turns ? sb.build() : null;
+  return { session: built, turns, title };
+}
+
+/* ───────────── DOCX ───────────── */
+
+function xmlUnescape(s) {
+  return String(s || '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&amp;/g, '&');
+}
+
+function docxParagraphs(xml) {
+  const out = [];
+  const paras = xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || [];
+  for (const p of paras) {
+    let text = '';
+    const runs = p.match(/<w:t[^>]*>([\s\S]*?)<\/w:t>|<w:tab\/>|<w:br\/>/g) || [];
+    for (const r of runs) {
+      if (r.startsWith('<w:tab')) text += '\t';
+      else if (r.startsWith('<w:br')) text += '\n';
+      else text += xmlUnescape(r.replace(/^<w:t[^>]*>/, '').replace(/<\/w:t>$/, ''));
+    }
+    out.push(text);
+  }
+  return out;
+}
+
+function markerOf(p) {
+  const withRest = /^(prompt|用户提示词|用户|you|回答|答复|模型回答|gemini|answer|assistant)\s*[:：]\s*([\s\S]*)$/i.exec(p);
+  if (withRest) {
+    const isUser = /^(prompt|用户提示词|用户|you)$/i.test(withRest[1]);
+    return { role: isUser ? 'user' : 'assistant', rest: withRest[2] };
+  }
+  const bare = /^(prompt|用户提示词|用户|you|回答|答复|模型回答|gemini|answer|assistant)$/i.exec(p);
+  if (bare) {
+    const isUser = /^(prompt|用户提示词|用户|you)$/i.test(bare[1]);
+    return { role: isUser ? 'user' : 'assistant', rest: '' };
+  }
+  return null;
+}
+
+function parseDocx(xml, opts = {}) {
+  const baseMs = opts.mtimeMs || Date.now();
+  const paras = docxParagraphs(xml);
+  const sb = new G_RKK.SessionBuilder(
+    stableId(opts.name + '|' + paras.slice(0, 3).join('')),
+    opts.title || (opts.name || 'Gemini 对话').replace(/\.docx$/i, ''),
+    false,
+    new Date(baseMs).toISOString(),
+    new Date(baseMs).toISOString(),
+  );
+
+  let role = null, buf = [], t = 0, turns = 0;
+  const flush = () => {
+    const text = unescapeMd(buf.join('\n'));
+    if (text) {
+      if (role === 'user') sb.user(text, null, isoAt(baseMs, t));
+      else if (role === 'assistant') sb.assistant(text, '', null, null, isoAt(baseMs, t));
+      t += 20;
+      turns += 1;
+    }
+    buf = [];
+  };
+
+  for (const raw of paras) {
+    const p = raw.trim();
+    if (!p) continue;
+    const mk = markerOf(p);
+    if (mk) { flush(); role = mk.role; if (mk.rest) buf.push(mk.rest); continue; }
+    if (!role) role = 'user';
+    buf.push(p);
+  }
+  flush();
+
+  const built = turns ? sb.build() : null;
+  return { session: built, turns, title: sb.title };
+}
+
+/* ───────────── 入口 ───────────── */
+
+/** 从 { name, bytes } 解析一个 Gemini 导出文件（.md 或 .docx） */
+async function parseGeminiFile(file, opts = {}) {
+  const name = file.name || 'gemini.md';
+  const bytes = file.bytes;
+  if (/\.docx$/i.test(name)) {
+    const Z = (typeof globalThis !== 'undefined' && globalThis.zipio)
+      ? globalThis.zipio
+      : (typeof require !== 'undefined' ? require('./zipio.js') : null);
+    const zr = new Z.ZipReader(bytes);
+    const xml = new TextDecoder().decode(await zr.read('word/document.xml'));
+    return parseDocx(xml, { name, mtimeMs: opts.mtimeMs });
+  }
+  const text = new TextDecoder().decode(bytes);
+  return parseMarkdown(text, { name, mtimeMs: opts.mtimeMs });
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { parseGeminiFile, parseMarkdown, parseDocx, unescapeMd, restoreLayout, stripUiTags, stableId };
+}
+if (typeof globalThis !== 'undefined') {
+  globalThis.gemini = { parseGeminiFile, parseMarkdown, parseDocx, unescapeMd, restoreLayout, stripUiTags, stableId };
+}
+
+</script>
+<script>
+/* cherry.js — Cherry Studio 备份（data.json）→ DeepSeek 导出会话
+ *
+ * 备份结构（version 5）：
+ *   data.json = { time, version, localStorage, indexedDB: {
+ *       topics:        [{ id, messages: [{ id, role, blocks: [blockId], createdAt, status, ... }] }],
+ *       message_blocks:[{ id, messageId, type, content, createdAt, status, toolName, file?, error? }],
+ *       files:         [{ id, origin_name, name, path, ext, size, type }],
+ *   }}
+ * block.type: main_text | thinking | tool | citation | file | image | error
+ * 附件字节在备份 zip 的 Data/Files/<name>（本工具会尝试读取，读不到就只留文件名）
+ */
+'use strict';
+
+const C_RKK = (typeof globalThis !== 'undefined' && globalThis.rkk)
+  ? globalThis.rkk
+  : (typeof require !== 'undefined' ? require('./rkkconv.js') : null);
+
+function decode(bytes) {
+  if (typeof bytes === 'string') return bytes;
+  return new TextDecoder().decode(bytes);
+}
+
+/** Cherry 的 tool block content 是对象（或 JSON 串），取出查询词 */
+function searchBlock(block) {
+  let c = block.content;
+  if (typeof c === 'string') {
+    try { c = JSON.parse(c); } catch (_) { return null; }
+  }
+  if (!c || typeof c !== 'object') return null;
+  const query = c.query || (Array.isArray(c.queries) ? c.queries[0] : '') || '';
+  const raw = Array.isArray(c.results) ? c.results : (c.results && c.results.results) || [];
+  const results = raw.slice(0, 8).map((r) => ({
+    url: String(r.url || ''),
+    title: String(r.title || ''),
+    snippet: String(r.content || r.snippet || '').slice(0, 300),
+    published_at: null,
+    site_name: null,
+  })).filter((r) => r.url);
+  return { queries: query ? [String(query)] : [], results };
+}
+
+async function readFileBytes(zipReader, name) {
+  if (!zipReader || !name) return null;
+  for (const candidate of [`Data/Files/${name}`, `Data/${name}`, name]) {
+    if (zipReader.has(candidate)) {
+      try { return await zipReader.read(candidate); } catch (_) { /* ignore */ }
+    }
+  }
+  return null;
+}
+
+async function convertCherry(dataBytes, zipReader) {
+  const data = JSON.parse(decode(dataBytes));
+  const idx = (data && data.indexedDB) || {};
+  const topics = idx.topics || [];
+  const blockMap = new Map();
+  for (const b of idx.message_blocks || []) blockMap.set(b.id, b);
+
+  const stats = { conversations: 0, messages: 0, attachments: 0, missing: 0, skipped: 0, merged: 0,
+                  toolDropped: 0, citations: 0, errors: 0 };
+  const sessions = [];
+  const warnings = [];
+
+  for (const topic of topics) {
+    const msgs = (topic.messages || []).slice()
+      .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    if (!msgs.length) { stats.skipped += 1; continue; }
+
+    const firstUser = msgs.find((m) => m.role === 'user');
+    const titleText = firstUser
+      ? (firstUser.blocks || []).map((id) => blockMap.get(id))
+        .filter((b) => b && b.type === 'main_text')
+        .map((b) => String(b.content || '').trim()).join(' ')
+      : '';
+    const title = (titleText || '').replace(/\s+/g, ' ').slice(0, 30) || 'Cherry Studio 对话';
+
+    const sb = new C_RKK.SessionBuilder(topic.id, title, false,
+      msgs[0].createdAt || Date.now(), msgs[msgs.length - 1].createdAt || msgs[0].createdAt);
+
+    for (const msg of msgs) {
+      const at = msg.createdAt;
+      const blist = (msg.blocks || []).map((id) => blockMap.get(id)).filter(Boolean);
+
+      if (msg.role === 'user') {
+        const text = blist.filter((b) => b.type === 'main_text')
+          .map((b) => String(b.content || '')).join('\n\n');
+        const attachments = [];
+        for (const b of blist) {
+          if (b.type !== 'file' && b.type !== 'image') continue;
+          const f = b.file || {};
+          const bytes = await readFileBytes(zipReader, f.name);
+          if (bytes) stats.attachments += 1; else stats.missing += 1;
+          attachments.push({
+            id: f.id || b.id,
+            name: f.origin_name || f.name || '附件',
+            bytes,
+            isImage: b.type === 'image' || String(f.ext || '').toLowerCase() === '.png',
+            insertedAt: at,
+          });
+        }
+        if (text.trim() || attachments.length) sb.user(text, attachments.length ? attachments : null, at);
+      } else {
+        const thinking = blist.filter((b) => b.type === 'thinking')
+          .map((b) => String(b.content || '')).join('\n\n');
+        const searches = [];
+        for (const b of blist) {
+          if (b.type !== 'tool') continue;
+          if (String(b.toolName || '').toLowerCase().includes('search')) {
+            const s = searchBlock(b);
+            if (s) searches.push(C_RKK.F.toolSearch(s.queries, s.results));
+            else stats.toolDropped += 1;
+          } else {
+            stats.toolDropped += 1;
+          }
+        }
+        stats.citations += blist.filter((b) => b.type === 'citation').length;
+        stats.errors += blist.filter((b) => b.type === 'error').length;
+        const text = blist.filter((b) => b.type === 'main_text')
+          .map((b) => String(b.content || '')).join('\n\n');
+        sb.assistant(text, thinking, null, searches, at);
+      }
+    }
+
+    const built = sb.build((id, why) => warnings.push(`${id.slice(0, 8)}: ${why}`));
+    if (!built) { stats.skipped += 1; continue; }
+    stats.merged += sb.merged;
+    stats.conversations += 1;
+    stats.messages += built.messages.length;
+    sessions.push(built);
+  }
+
+  sessions.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+  return { sessions, stats, warnings, version: data && data.version, exportedAt: data && data.time };
+}
+
+function isCherryBackup(dataObj) {
+  return !!(dataObj && typeof dataObj === 'object' && dataObj.indexedDB
+    && Array.isArray(dataObj.indexedDB.topics));
+}
+
+if (typeof module !== 'undefined') module.exports = { convertCherry, isCherryBackup };
+if (typeof globalThis !== 'undefined') globalThis.cherry = { convertCherry, isCherryBackup };
+
+</script>
+<script>
+/* mdout.js — 把会话渲染成便于阅读的 Markdown。
+ * 用于「格式转换」的第二种输出模式：不打包 zip，直接给一份能读的 .md。
+ */
+'use strict';
+
+function fragText(f) {
+  if (!f) return '';
+  if (f.type === 'REQUEST' || f.type === 'RESPONSE' || f.type === 'TEMPLATE_RESPONSE') {
+    return (f.content || '').trim();
+  }
+  return '';
+}
+
+function typeLabel(role) {
+  return role === 'USER' ? '用户' : '助手';
+}
+
+function fileNameOf(rec) {
+  return rec.file_name || rec.name || '附件';
+}
+
+function sessionToMarkdown(sess, opts = {}) {
+  const out = [];
+  out.push(`# ${(sess.title || '未命名会话').trim()}`);
+  out.push('');
+
+  const when = (sess.inserted_at || '').slice(0, 16).replace('T', ' ');
+  const bits = [`${(sess.messages || []).length} 条消息`];
+  if (when) bits.push(when);
+  if (opts.source) bits.push(opts.source);
+  out.push(`> ${bits.join(' · ')}`);
+  out.push('');
+
+  for (const m of sess.messages || []) {
+    out.push(`## ${typeLabel(m.role)}`);
+    out.push('');
+    let body = '';
+    for (const f of m.fragments || []) {
+      if (f.type === 'FILE') {
+        for (const r of f.files || []) out.push(`📎 ${fileNameOf(r)}`);
+        if ((f.files || []).length) out.push('');
+        continue;
+      }
+      const text = fragText(f);
+      if (text) { body += (body ? '\n\n' : '') + text; continue; }
+
+      if (f.type === 'THINK' && (f.content || '').trim()) {
+        out.push('<details><summary>思考过程</summary>');
+        out.push('');
+        out.push(f.content.trim());
+        out.push('');
+        out.push('</details>');
+        out.push('');
+      } else if (f.type === 'TOOL_SEARCH') {
+        const q = (f.queries || []).filter(Boolean).join('、');
+        if (q) { out.push(`> 🔍 搜索：${q}`); out.push(''); }
+      }
+    }
+    if (body) { out.push(body); out.push(''); }
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+
+function sessionsToMarkdown(sessions, opts = {}) {
+  const parts = sessions.map((s, i) => sessionToMarkdown(s, {
+    source: opts.sources && opts.sources[i],
+  }));
+  const head = opts.header ? opts.header.trim() + '\n\n' : '';
+  return head + parts.join('\n---\n\n');
+}
+
+if (typeof module !== 'undefined') module.exports = { sessionToMarkdown, sessionsToMarkdown };
+if (typeof globalThis !== 'undefined') globalThis.mdout = { sessionToMarkdown, sessionsToMarkdown };
+
+</script>
+<script>
+/* pipeline.js — the whole flow, independent of the DOM.
+ * files: [{ name, bytes: Uint8Array }]
+ * returns { bytes, report }
+ */
+'use strict';
+
+const ZIP = (typeof globalThis !== 'undefined' && globalThis.zipio)
+  ? globalThis.zipio
+  : (typeof require !== 'undefined' ? require('./zipio.js') : null);
+const RKK = (typeof globalThis !== 'undefined' && globalThis.rkk)
+  ? globalThis.rkk
+  : (typeof require !== 'undefined' ? require('./rkkconv.js') : null);
+const MERGE = (typeof globalThis !== 'undefined' && globalThis.dsmerge)
+  ? globalThis.dsmerge
+  : (typeof require !== 'undefined' ? require('./merge.js') : null);
+const GEMINI = (typeof globalThis !== 'undefined' && globalThis.gemini)
+  ? globalThis.gemini
+  : (typeof require !== 'undefined' ? require('./gemini.js') : null);
+const CHERRY = (typeof globalThis !== 'undefined' && globalThis.cherry)
+  ? globalThis.cherry
+  : (typeof require !== 'undefined' ? require('./cherry.js') : null);
+const MD = (typeof globalThis !== 'undefined' && globalThis.mdout)
+  ? globalThis.mdout
+  : (typeof require !== 'undefined' ? require('./mdout.js') : null);
+
+function safeFileName(title, fallback) {
+  const s = String(title || '').replace(/[\\/:*?"<>|\u0000]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return s || fallback;
+}
+
+/* Gemini 导出（.md / .docx）→ 内存里的 DeepSeek 导出 reader */
+async function geminiReader(f, log) {
+  const { session, turns } = await GEMINI.parseGeminiFile(f, { mtimeMs: f.mtimeMs || Date.now() });
+  if (!session) throw new Error(`${f.name}: 没解析出对话内容（检查是否为 Gemini 导出格式）`);
+  log(`识别为 Gemini 导出：${f.name}（${session.messages.length} 条消息）`);
+  const built = await RKK.writeExport([session]);
+  return { name: `${f.name} → 转换结果`, reader: new ZIP.ZipReader(built.bytes), kind: 'converted' };
+}
+
+/* 仅转换：把 RikkaHub 备份 / Gemini md 变成 DeepSeek 导出（或可读 Markdown），不做去重 */
+async function convertOnly(files, opts, hooks) {
+  const log = hooks.log || (() => {});
+  const progress = hooks.progress || (() => {});
+  const output = opts.output === 'md' ? 'md' : 'zip';
+  const report = { inputs: [], converted: 0, sessions: 0, messages: 0, attachments: 0,
+                   verifyErrors: [], output };
+  const sessions = [];
+  const sources = [];
+
+  for (const f of files) {
+    const lower = String(f.name || '').toLowerCase();
+    if (/\.(md|markdown|txt|docx)$/.test(lower)) {
+      const { session } = await GEMINI.parseGeminiFile(f, { mtimeMs: f.mtimeMs || Date.now() });
+      if (!session) throw new Error(`${f.name}: 没解析出对话内容（检查是否为 Gemini 导出格式）`);
+      log(`Gemini 导出：${f.name}（${session.messages.length} 条消息）`);
+      sessions.push(session);
+      sources.push(f.name);
+      report.inputs.push({ name: f.name, kind: 'Gemini 导出', sessions: 1 });
+      report.converted += 1;
+      continue;
+    }
+    let reader;
+    try { reader = new ZIP.ZipReader(f.bytes); } catch (e) {
+      throw new Error(`${f.name}: 无法识别（既不是 ZIP，也不是 Gemini 的 .md/.docx）`);
+    }
+    if (reader.has('rikka_hub.db')) {
+      const { sessions: s, stats, warnings } = await RKK.convertRikka(await reader.read('rikka_hub.db'), reader);
+      warnings.slice(0, 5).forEach((w) => log('  ⚠ ' + w, 'warn'));
+      log(`RikkaHub 备份：${f.name}（${stats.conversations} 会话 / ${stats.messages} 消息 / ${stats.attachments} 附件）`);
+      sessions.push(...s);
+      s.forEach(() => sources.push(f.name));
+      report.inputs.push({ name: f.name, kind: 'RikkaHub 备份', sessions: stats.conversations });
+      report.converted += 1;
+      continue;
+    }
+    if (reader.has('data.json')) {
+      const { sessions: s, stats, warnings } = await CHERRY.convertCherry(await reader.read('data.json'), reader);
+      warnings.slice(0, 5).forEach((w) => log('  ⚠ ' + w, 'warn'));
+      log(`Cherry Studio 备份：${f.name}（${stats.conversations} 会话 / ${stats.messages} 消息 / 附件 ${stats.attachments}` +
+          `${stats.missing ? ` / 缺 ${stats.missing}` : ''}）`);
+      sessions.push(...s);
+      s.forEach(() => sources.push(f.name));
+      report.inputs.push({ name: f.name, kind: 'Cherry Studio 备份', sessions: stats.conversations });
+      report.converted += 1;
+      continue;
+    }
+    if (reader.has('manifest.json')) {
+      log(`跳过 ${f.name}：已经是 DeepSeek 导出，无需转换（请用「合并去重」）`, 'warn');
+      report.inputs.push({ name: f.name, kind: '已跳过（已是导出格式）', sessions: 0 });
+      continue;
+    }
+    throw new Error(`${f.name}: 无法识别`);
+  }
+
+  if (!sessions.length) throw new Error('没有可转换的内容');
+  report.sessions = sessions.length;
+  report.messages = sessions.reduce((a, s) => a + s.messages.length, 0);
+  report.attachments = sessions.reduce((a, s) => a + s.messages.reduce((b, m) => b
+    + (m.fragments || []).filter((x) => x.type === 'FILE')
+      .reduce((c, x) => c + (x.files || []).filter((y) => y.bytes).length, 0), 0), 0);
+
+  // ── 输出模式二：可读 Markdown
+  if (output === 'md') {
+    log(`生成 Markdown：${sessions.length} 个会话…`);
+    let header = '';
+    if (sessions.length > 1) {
+      const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      header = [
+        '# 导出合集', '',
+        `> ${sessions.length} 个会话 · ${now}`, '',
+        '**目录**', '',
+        ...sessions.map((s, i) => `- ${i + 1}. ${(s.title || '未命名会话').trim()}`),
+      ].join('\n');
+    }
+    const md = MD.sessionsToMarkdown(sessions, { sources, header });
+    const bytes = new TextEncoder().encode(md);
+    report.lines = md.split('\n').length;
+    report.verifyErrors = [];
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+    const name = sessions.length === 1
+      ? `${safeFileName(sessions[0].title, 'conversation')}.md`
+      : `deepseek_export_${stamp}.md`;
+    log(`已生成 ${name}（${report.lines} 行 / ${(bytes.length / 1024).toFixed(0)} KB）`);
+    return { bytes, report, mime: 'text/markdown;charset=utf-8', ext: 'md', suggestedName: name };
+  }
+
+  log(`打包 DeepSeek 导出：${sessions.length} 个会话…`);
+  const built = await RKK.writeExport(sessions, { onProgress: (i, t) => progress(i, t) });
+  const bytes = built.bytes;
+
+  const outReader = new ZIP.ZipReader(bytes);
+  report.verifyErrors = await MERGE.verifyExport(outReader);
+  log(report.verifyErrors.length
+    ? `校验：发现 ${report.verifyErrors.length} 个问题`
+    : '校验：通过（导入器的结构检查全部满足）');
+  return { bytes, report };
+}
+
+async function processFiles(files, opts = {}, hooks = {}) {
+  const mode = opts.mode || (opts.merge === false ? 'convert' : 'merge');
+  if (mode === 'convert') return convertOnly(files, opts, hooks);
+
+  const log = hooks.log || (() => {});
+  const progress = hooks.progress || (() => {});
+  const key = opts.key || 'content';
+  const prefer = opts.prefer || 'longest';
+  const withAttachments = opts.withAttachments !== false;
+  const wantMerge = opts.merge !== false;
+
+  const report = { inputs: [], converted: 0, sessions: 0, messages: 0, attachments: 0,
+                   droppedId: 0, droppedContent: 0, verifyErrors: [] };
+  const readers = [];
+
+  for (const f of files) {
+    const lower = String(f.name || '').toLowerCase();
+    if (/\.(md|markdown|txt)$/.test(lower) || /\.docx$/.test(lower)) {
+      const built = await geminiReader(f, log);
+      readers.push(built);
+      report.converted += 1;
+      report.inputs.push({ name: f.name, kind: 'Gemini 导出', sessions: 1 });
+      continue;
+    }
+
+    let reader;
+    try { reader = new ZIP.ZipReader(f.bytes); } catch (e) {
+      throw new Error(`${f.name}: 不是有效的 ZIP（${e.message}）`);
+    }
+    if (reader.has('rikka_hub.db')) {
+      log(`识别为 RikkaHub 备份：${f.name}`);
+      const dbBytes = await reader.read('rikka_hub.db');
+      const { sessions, stats, warnings } = await RKK.convertRikka(dbBytes, reader);
+      log(`  转换中：${stats.conversations} 个会话、${stats.messages} 条消息、${stats.attachments} 个附件` +
+          (warnings.length ? `（${warnings.length} 条提示）` : ''));
+      warnings.slice(0, 5).forEach((w) => log('  ⚠ ' + w));
+      const built = await RKK.writeExport(sessions);
+      readers.push({ name: `${f.name} → 转换结果`, reader: new ZIP.ZipReader(built.bytes), kind: 'converted' });
+      report.converted += 1;
+      report.inputs.push({ name: f.name, kind: 'RikkaHub 备份', sessions: stats.conversations });
+    } else if (reader.has('data.json')) {
+      log(`识别为 Cherry Studio 备份：${f.name}`);
+      const { sessions, stats, warnings } = await CHERRY.convertCherry(await reader.read('data.json'), reader);
+      log(`  转换中：${stats.conversations} 个会话、${stats.messages} 条消息、附件 ${stats.attachments}` +
+          (stats.missing ? `（${stats.missing} 个附件不在备份里）` : ''));
+      warnings.slice(0, 5).forEach((w) => log('  ⚠ ' + w, 'warn'));
+      const built = await RKK.writeExport(sessions);
+      readers.push({ name: `${f.name} → 转换结果`, reader: new ZIP.ZipReader(built.bytes), kind: 'converted' });
+      report.converted += 1;
+      report.inputs.push({ name: f.name, kind: 'Cherry Studio 备份', sessions: stats.conversations });
+    } else if (reader.has('manifest.json')) {
+      let n = 0;
+      try { n = JSON.parse(new TextDecoder().decode(await reader.read('chat_session_index.json'))).length; }
+      catch (_) { n = reader.names().filter((x) => /^chat_sessions\/[^/]+\.json$/.test(x)).length; }
+      log(`识别为 DeepSeek 导出：${f.name}（${n} 个会话）`);
+      readers.push({ name: f.name, reader, kind: 'export' });
+      report.inputs.push({ name: f.name, kind: 'DeepSeek 导出', sessions: n });
+    } else {
+      throw new Error(`${f.name}: 无法识别（既不是 ZIP，也不是 Gemini 的 .md/.docx 导出）`);
+    }
+  }
+
+  if (!readers.length) throw new Error('没有可处理的输入');
+
+  let bytes;
+  if (!wantMerge && readers.length === 1 && readers[0].kind === 'export' && report.converted === 0) {
+    log('单个导出、未要求合并：原样输出');
+    bytes = files[0].bytes;
+  } else {
+    log(`合并 ${readers.length} 份数据（去重方式：${key === 'content' ? '按内容' : key === 'id' ? '按会话 ID' : 'ID + 内容'}）…`);
+    const metas = await MERGE.scanInputs(readers, (n) => progress(n, null));
+    log(`  扫描到 ${metas.length} 个会话`);
+    const { winners, droppedId, droppedContent } = MERGE.selectUnique(metas, key, prefer);
+    report.droppedId = droppedId;
+    report.droppedContent = droppedContent;
+    log(`  去重后 ${winners.length} 个（按 ID 剔除 ${droppedId}，按内容剔除 ${droppedContent}）`);
+    const res = await MERGE.writeUnion(winners, new Map(readers.map((r) => [r.name, r.reader])),
+      { withAttachments, onProgress: (i, t) => progress(i, t) });
+    bytes = res.bytes;
+    report.attachments = res.attachments;
+    report.missingAttachments = res.missing;
+    log(`  写出 ${res.index.length} 个会话、${res.attachments} 个附件`);
+  }
+
+  const outReader = new ZIP.ZipReader(bytes);
+  report.sessions = outReader.names().filter((x) => /^chat_sessions\/[^/]+\.json$/.test(x)).length;
+  report.attachments = report.attachments || outReader.names().filter((x) => x.includes('_files/')).length;
+  let messages = 0;
+  for (const n of outReader.names()) {
+    if (!/^chat_sessions\/[^/]+\.json$/.test(n)) continue;
+    try { messages += JSON.parse(new TextDecoder().decode(await outReader.read(n))).messages.length; } catch (_) {}
+  }
+  report.messages = messages;
+  report.verifyErrors = await MERGE.verifyExport(outReader);
+  log(report.verifyErrors.length
+    ? `校验：发现 ${report.verifyErrors.length} 个问题`
+    : '校验：通过（导入器的结构检查全部满足）');
+  return { bytes, report };
+}
+
+if (typeof module !== 'undefined') module.exports = { processFiles };
+if (typeof globalThis !== 'undefined') globalThis.dspipe = { processFiles };
+
+</script>
+<script>
+/* ui.js — DOM glue only. Two independent panels: 转换 (convert) / 合并 (merge). */
+'use strict';
+
+const PANELS = {
+  convert: { mode: 'convert', prefix: 'c', files: [], busy: false, result: null },
+  merge: { mode: 'merge', prefix: 'm', files: [], busy: false, result: null },
+};
+
+const $id = (id) => document.getElementById(id);
+const fmt = (n) => (n || 0).toLocaleString('zh-CN');
+
+function P(panel, name) { return $id(`${panel.prefix}-${name}`); }
+
+function log(panel, line, cls) {
+  const box = P(panel, 'log');
+  const el = document.createElement('div');
+  el.className = 'log-line' + (cls ? ' ' + cls : '');
+  el.textContent = line;
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+}
+
+function progress(panel, done, total) {
+  const fill = P(panel, 'fill');
+  if (!total) { fill.style.width = '30%'; return; }
+  fill.style.width = Math.min(100, Math.round((done / total) * 100)) + '%';
+}
+
+function renderFiles(panel) {
+  const box = P(panel, 'files');
+  box.innerHTML = '';
+  panel.files.forEach((f, i) => {
+    const row = document.createElement('div');
+    row.className = 'file-row';
+    const name = document.createElement('span');
+    name.className = 'fname';
+    name.textContent = f.name;
+    const size = document.createElement('span');
+    size.className = 'fsize';
+    size.textContent = (f.bytes.length / 1e6).toFixed(1) + ' MB';
+    const del = document.createElement('button');
+    del.className = 'ghost small';
+    del.textContent = '移除';
+    del.onclick = () => { panel.files.splice(i, 1); renderFiles(panel); };
+    row.append(name, size, del);
+    box.appendChild(row);
+  });
+  P(panel, 'start').disabled = panel.busy || panel.files.length === 0;
+  P(panel, 'clear').disabled = panel.busy || panel.files.length === 0;
+}
+
+async function addFiles(panel, fileList) {
+  for (const f of fileList) {
+    if (!/\.(zip|md|markdown|txt|docx)$/i.test(f.name)) {
+      log(panel, `跳过不支持的文件：${f.name}（支持 .zip / .md / .docx）`, 'warn');
+      continue;
+    }
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    panel.files.push({ name: f.name, bytes, mtimeMs: f.lastModified || Date.now() });
+    log(panel, `已加入：${f.name}（${(bytes.length / 1e6).toFixed(1)} MB）`);
+  }
+  renderFiles(panel);
+}
+
+function optionsFor(panel) {
+  if (panel.mode === 'convert') return { mode: 'convert', output: $id('c-output').value };
+  return {
+    mode: 'merge',
+    key: $id('m-key').value,
+    prefer: $id('m-prefer').value,
+    withAttachments: $id('m-attachments').checked,
+  };
+}
+
+function showResult(panel, res) {
+  const r = res.report;
+  const isMd = res.ext === 'md';
+  const card = P(panel, 'result');
+  card.hidden = false;
+  P(panel, 'sessions').textContent = fmt(r.sessions);
+  P(panel, 'messages').textContent = fmt(r.messages);
+  P(panel, 'attachments').textContent = fmt(r.attachments);
+  P(panel, 'size').textContent = isMd
+    ? (res.bytes.length / 1024).toFixed(0) + ' KB'
+    : (res.bytes.length / 1e6).toFixed(1) + ' MB';
+  if (panel.mode === 'merge') {
+    P(panel, 'dropped').textContent = fmt(r.droppedId + r.droppedContent);
+  }
+
+  const badge = P(panel, 'verify');
+  if (isMd) {
+    badge.className = 'badge ok';
+    badge.textContent = `Markdown · ${fmt(r.lines || 0)} 行`;
+  } else if (r.verifyErrors.length) {
+    badge.className = 'badge bad';
+    badge.textContent = `校验未通过（${r.verifyErrors.length}）`;
+    r.verifyErrors.slice(0, 10).forEach((e) => log(panel, '✗ ' + e, 'bad'));
+  } else {
+    badge.className = 'badge ok';
+    badge.textContent = '结构校验通过';
+  }
+
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+  const prefix = panel.mode === 'convert' ? 'deepseek_export' : 'deepseek_union';
+  const link = P(panel, 'download');
+  link.href = URL.createObjectURL(new Blob([res.bytes], { type: res.mime || 'application/zip' }));
+  link.download = res.suggestedName || `${prefix}_${stamp}.${res.ext || 'zip'}`;
+  link.textContent = isMd ? '下载 Markdown' : '下载 ZIP';
+
+  if (panel.mode === 'convert') {
+    P(panel, 'hint').textContent = isMd
+      ? '用任意 Markdown 编辑器（Obsidian / Typora / VS Code）打开即可阅读。'
+      : '到 chat-demo 的「导入历史对话」选择这个 zip。';
+  }
+}
+
+async function run(panel) {
+  if (panel.busy || !panel.files.length) return;
+  panel.busy = true;
+  P(panel, 'start').disabled = true;
+  P(panel, 'clear').disabled = true;
+  P(panel, 'result').hidden = true;
+  P(panel, 'log').innerHTML = '';
+  P(panel, 'log').classList.add('on');
+  P(panel, 'bar').classList.add('on');
+  progress(panel, 0, 0);
+
+  try {
+    const res = await processFiles(panel.files, optionsFor(panel), {
+      log: (line, cls) => log(panel, line, cls),
+      progress: (d, t) => progress(panel, d, t),
+    });
+    progress(panel, 1, 1);
+    showResult(panel, res);
+    log(panel, panel.mode === 'convert' ? '转换完成，可以下载了' : '合并完成，可以下载了', 'ok');
+  } catch (e) {
+    console.error(e);
+    log(panel, '处理失败：' + (e && e.message ? e.message : e), 'bad');
+    P(panel, 'result').hidden = true;
+  } finally {
+    panel.busy = false;
+    renderFiles(panel);
+  }
+}
+
+function wireDrop(panel) {
+  const drop = P(panel, 'drop');
+  const input = P(panel, 'input');
+  drop.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => { addFiles(panel, input.files); input.value = ''; });
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => {
+    e.preventDefault(); drop.classList.add('over');
+  }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => {
+    e.preventDefault(); drop.classList.remove('over');
+  }));
+  drop.addEventListener('drop', (e) => {
+    if (e.dataTransfer && e.dataTransfer.files) addFiles(panel, e.dataTransfer.files);
+  });
+  P(panel, 'start').onclick = () => run(panel);
+  P(panel, 'clear').onclick = () => {
+    panel.files = [];
+    renderFiles(panel);
+    P(panel, 'log').innerHTML = '';
+    P(panel, 'result').hidden = true;
+  };
+  renderFiles(panel);
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  $id('panel-convert').classList.toggle('hidden', name !== 'convert');
+  $id('panel-merge').classList.toggle('hidden', name !== 'merge');
+}
+
+function init() {
+  document.querySelectorAll('.tab').forEach((t) => {
+    t.addEventListener('click', () => switchTab(t.dataset.tab));
+  });
+  wireDrop(PANELS.convert);
+  wireDrop(PANELS.merge);
+  switchTab('convert');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+</script>
+</body>
+</html>

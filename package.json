@@ -1,0 +1,13 @@
+﻿{
+  "name": "deepseek-export-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline single-file tool: convert RikkaHub / Cherry Studio / Gemini chat histories into DeepSeek's export format, with merge + dedupe and an importer-rule verifier.",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node tests/run.js"
+  },
+  "keywords": ["deepseek", "rikkahub", "cherry-studio", "gemini", "chat-export", "offline"]
+}
